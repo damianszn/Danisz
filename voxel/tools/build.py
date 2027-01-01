@@ -2,7 +2,7 @@
 # RUN IT LAST, after every change to a file of the game: it also marks the files, see the end.
 # Bakes the card drawings of assets/cards into voxel/decks and voxel/cards, and puts today's date on the home screen.
 # index.html itself is edited by hand: rules, AI, texts, accounts, shop and panels. The table, menus and effects are in voxel/.
-import datetime,json,os,re,zoneinfo
+import datetime,hashlib,json,os,re,zoneinfo
 from collections import Counter
 from PIL import Image # needs Pillow
 R=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','')
@@ -66,14 +66,30 @@ os.makedirs(R+'voxel/cards',exist_ok=True)
 for r,f in FILES.items():ranked(C+f,r).save(R+'voxel/cards/'+f)
 deck={'back':card(C+'back.png'),**{r:card(ranked(C+f,r)) for r,f in FILES.items()}}
 open(R+'voxel/decks/default.js','w').write('// Made by voxel/tools/build.py from assets/cards. Do not edit by hand.\nconst DEFAULT_DECK='+json.dumps(deck,separators=(',',':'))+';\n')
+# The green deck is the default one in other inks: cream paper, bottle green drawings and a thin gold frame. No glow, so nothing bleeds.
+CREAM,GREEN,GOLD=(240,238,220),(27,88,60),(184,146,74)
+def green(im,back=False):
+  im=im.copy();px=im.load();light=lambda c:sum(c[:3])>560;rank=lambda x,y:x<14 and 13<y<33
+  for y in range(110):
+    for x in range(80):
+      c=px[x,y]
+      if c[3]<128:px[x,y]=(0,0,0,0);continue
+      edge=min(x,79-x,y,109-y);frame=edge<11 and not(rank(x,y) or rank(79-x,109-y))
+      if back:v=(CREAM if edge<3 else GOLD if edge<7 else CREAM) if light(c) else GREEN
+      else:v=CREAM if light(c) else GOLD if frame and edge<7 else GREEN
+      px[x,y]=v+(255,)
+  return im
 for d in catalog:
-  one={'back':card(C+f'decks/{d}/back.png'),**{r+l:card(C+f'decks/{d}/{l}/{f}') for l in LETTER.values() for r,f in FILES.items()}}
+  if d=='defaultgreen':
+    flat={r:green(ranked(C+f,r)) for r,f in FILES.items()};one={'back':card(green(Image.open(C+'back.png').convert('RGBA'),True)),**{r+l:card(flat[r]) for l in LETTER.values() for r in FILES}};queen=flat['Q']
+  else:queen=Image.open(C+f'decks/{d}/S/12-Q.png').convert('RGBA');one={'back':card(C+f'decks/{d}/back.png'),**{r+l:card(C+f'decks/{d}/{l}/{f}') for l in LETTER.values() for r,f in FILES.items()}}
+  queen.save(R+f'voxel/decks/{d}.png') # the flat picture in the shop, until the 3D card is there
   open(R+f'voxel/decks/{d}.json','w').write(json.dumps(one,separators=(',',':')))
+open(R+'voxel/decks/default.js','a').write('const DECK_MARK='+json.dumps({d:hashlib.md5(open(R+f'voxel/decks/{d}.json','rb').read()).hexdigest()[:8] for d in catalog})+';\n')
 print('decks: default',*catalog)
 
 # Every file in index.html gets a mark that changes with its content. Without it a browser can mix the new page with files it kept
 # from the version before, for up to ten minutes after a release, and then parts of the game do not open.
-import hashlib
 s=open(R+'index.html',encoding='utf-8').read()
 def mark(m):return f'{m[1]}{m[2]}?v={hashlib.md5(open(R+m[2],"rb").read()).hexdigest()[:8]}"'
 s,n=re.subn(r'((?:src|href)=")((?:voxel|js)/[^"?]+)(?:\?v=\w+)?"',mark,s);assert n>8,n

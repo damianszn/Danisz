@@ -54,7 +54,7 @@ function draw(R,now,still){
     if(!c.isConnected){shown.delete(c);continue}
     const r=c.getBoundingClientRect();if(!r.width||r.bottom<0||r.top>innerHeight||still&&c.drawn)continue;
     const p=R.getPixelRatio(),w=Math.round(r.width),h=Math.round(r.height),t=(now/1000+c.faces.n*.7)%9,e=t<7?0:(x=>x*x*(3-2*x))((t-7)/2); // sways, then turns once
-    if(c.width!==Math.round(w*p)||c.height!==Math.round(h*p)){c.width=Math.round(w*p);c.height=Math.round(h*p)}
+    const cw=Math.floor(w*p),ch=Math.floor(h*p);if(c.width!==cw||c.height!==ch){c.width=cw;c.height=ch}
     front.geometry=c.faces.front;back.geometry=c.faces.back;body.material.color.set(c.faces.front.userData.paper);
     g.rotation.set(still?-.12:-.12+Math.sin(now/1700)*.06,still?.45:Math.sin(t/7*Math.PI*2)*.5*(t<7?1:0)+e*Math.PI*2,0);
     S.background.set(getComputedStyle(c.closest('.shop-banner-card')).backgroundColor);C.aspect=w/h;C.updateProjectionMatrix();R.setViewport(0,0,w,h);R.setScissor(0,0,w,h);R.setScissorTest(true);R.clear();R.render(S,C);R.setScissorTest(false);

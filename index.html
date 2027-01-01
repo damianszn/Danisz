@@ -579,7 +579,7 @@
     50%{ transform:rotate(90deg); }
   }
 </style>
-<link rel="stylesheet" href="voxel/voxel.css?v=599fd745">
+<link rel="stylesheet" href="voxel/voxel.css?v=e7cc2b54">
 </head>
 <body>
 <div id="game-container"></div>
@@ -2930,11 +2930,11 @@ function sfxDefeat(){
    MENU DE DEMARRAGE
    ========================================================= */
 </script>
-<script src="voxel/decks/default.js?v=8a60c1dc"></script>
+<script src="voxel/decks/default.js?v=2e993d0c"></script>
 <script src="voxel/fonts/glyphs.js?v=128e5a54"></script>
 <script src="voxel/blocks.js?v=9a20314c"></script>
-<script src="voxel/wares.js?v=5d5a48dd"></script>
-<script src="voxel/table.js?v=1624c4cf"></script>
+<script src="voxel/wares.js?v=73bedb5a"></script>
+<script src="voxel/table.js?v=479e58c7"></script>
 <script src="voxel/scenes.js?v=82bbeb01"></script>
 <script>
 let __resizeSettleTimer = null;
@@ -3812,7 +3812,7 @@ window.__updateLangPopup(lang);
       const preview = document.createElement('div');
       preview.className = 'shop-banner-preview';
       const img = document.createElement('img');
-      img.src = `assets/cards/decks/${deck.id}/S/12-Q.png`;
+      img.src = `voxel/decks/${deck.id}.png`;
       img.alt = t(deck.nameKey);
       preview.appendChild(img);
       card.appendChild(preview);
@@ -4080,7 +4080,7 @@ window.__updateLangPopup(lang);
       const preview = document.createElement('div');
       preview.className = 'shop-banner-preview';
       const img = document.createElement('img');
-      img.src = `assets/cards/decks/${deck.id}/S/12-Q.png`;
+      img.src = `voxel/decks/${deck.id}.png`;
       img.alt = t(deck.nameKey);
       preview.appendChild(img);
       card.appendChild(preview);

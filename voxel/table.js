@@ -116,7 +116,7 @@ let faces=null,deckNow;const sets=new Map(),pack=(d,key)=>{const geo={};for(cons
 async function loadDeck(id){
   if(id&&!getCardDeck(id))id=null;if(faces&&deckNow===id)return;
   if(id&&!sets.has(id))try{
-    const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),5000),f=await fetch(`voxel/decks/${id}.json`,{signal:stop.signal});
+    const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),5000),f=await fetch(`voxel/decks/${id}.json?v=${DECK_MARK[id]||''}`,{signal:stop.signal});
     if(!f.ok)throw new Error(f.status);const d=await f.json();clearTimeout(timer);sets.set(id,pack(d,(r,s)=>r+SUIT_LETTER[s]));
   }catch(e){console.warn('[Danisz] deck not loaded',id,e);id=null}
   if(!id&&!sets.has(id))sets.set(id,pack(DEFAULT_DECK,r=>r));
@@ -352,7 +352,7 @@ function photo(scene,cam,w,h){
 const samples=new Map();
 function sample(id){
   if(!samples.has(id)){const n=samples.size;samples.set(id,(async()=>{try{
-    let d=DEFAULT_DECK,q='Q';if(id){const f=await fetch(`voxel/decks/${id}.json`);if(!f.ok)throw new Error(f.status);d=await f.json();q='Q'+SUIT_LETTER[SUITS.find(s=>SUIT_LETTER[s]==='S')]}
+    let d=DEFAULT_DECK,q='Q';if(id){const f=await fetch(`voxel/decks/${id}.json?v=${DECK_MARK[id]||''}`);if(!f.ok)throw new Error(f.status);d=await f.json();q='Q'+SUIT_LETTER[SUITS.find(s=>SUIT_LETTER[s]==='S')]}
     return{front:faceGeo(pixels(d[q])),back:faceGeo(pixels(d.back)),n}}catch(e){console.warn('[Danisz] deck not shown',id,e);samples.delete(id);return null}})())}
   return samples.get(id);
 }
