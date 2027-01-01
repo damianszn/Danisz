@@ -269,10 +269,17 @@ function settle(id){
 
 /* ---------- Two people: the host keeps the rules, the guest sends moves and shows what comes back ---------- */
 function send(ctx){DaniszOnline.sendState(Object.assign({newState:gameState,who:null,res:null,pileTopBefore:null,pileSnapshotBefore:null},ctx))}
+// The game's own networkResolveMove refuses a last hand card played together with a face-up card of the same rank,
+// although the rules allow it, and the guest then cannot go on. Look the cards up in both places.
+function resolve(g,m){
+  if(m.kind!=='play'||g.winner||g.turn!=='ai'||!Array.isArray(m.cardIds)||!m.cardIds.length)return m.kind==='play'?null:networkResolveMove(g,m);
+  const all=[...getActiveZoneCards(g.ai).cards,...g.ai.faceUp],cs=m.cardIds.map(id=>all.find(c=>c.id===id));
+  return cs.every(Boolean)?playGroup(g,'ai',cs):null; // playGroup still checks that these cards may be played
+}
 function remote(m){ // host: a move from the guest
   if(m.kind==='rematchRequest'){if(gameState.winner)restart();return}
   if(gameState.winner)return;if(busy){nextMove=m;return}if(gameState.turn!=='ai')return;
-  act('ai',()=>networkResolveMove(gameState,m)).then(ok=>{if(!ok)send(null)}); // refused: send the real state, so the guest gets the card back
+  act('ai',()=>resolve(gameState,m)).then(ok=>{if(!ok)send(null)}); // refused: send the real state, so the guest gets the card back
 }
 async function offer(m,cs){ // guest: send a move, and let the card fly at once instead of waiting for the answer
   const id=run,mark=sending=now+1;DaniszOnline.sendMove(m);selected=[];groupId=null;choosing=false;
@@ -471,6 +478,6 @@ setInterval(()=>{if(document.hidden)tick(performance.now())},250); // keep a mat
 size();
 new ResizeObserver(()=>{const b=$('game-container').getBoundingClientRect();if(Math.round(b.width)!==VW||Math.round(b.height)!==VH)game?game.scale.resize():size()}).observe($('game-container'));
 const api={enter,leave,showToast,refresh(){if(playing){if(cards.size)show(snap());ui()}},resize:size,logo(){const had=logoBox;placeLogo();if(!had)logoAt=now},noLogo(){logoBox=null;dirty=true},
-  get busy(){return busy},get playing(){return playing},get role(){return role},get hand(){return hand},get net(){return net},cards,pick,play,take,restart};
+  get busy(){return busy},get playing(){return playing},get role(){return role},get hand(){return hand},get net(){return net},cards,pick,play,take,restart,resolve};
 return api;
 })();
