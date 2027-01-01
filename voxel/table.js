@@ -206,7 +206,7 @@ const puff=build(puffs.map(v=>({x:0,y:0,z:0,w:1,h:1,d:1,c:v.c})),true);puff.frus
 function thud(){if(!sounded){sounded=true;sfxCardPlace()}if(still)return;const t0=puffAt=now;fx.push(()=>{if(puffAt!==t0)return false;shade=true;const t=(now-t0)/1000;puff.visible=t<.6;
   if(puff.visible){puffs.forEach((v,i)=>{const e=v.s*(1-t/.6);o.position.set(v.x+v.vx*t,Math.max(1,1+v.vy*t-150*t*t),Z.mid+v.z+v.vz*t);o.scale.set(e,e,e);o.updateMatrix();puff.setMatrixAt(i,o.matrix)});puff.instanceMatrix.needsUpdate=true}return t<.6})}
 const blade=new THREE.Mesh(box,new THREE.MeshBasicMaterial({color:0xffffff}));blade.visible=false;blade.rotation.y=.5;S.add(blade);
-function slice(y,war=0){if(still)return wait(200);const t0=now,big=war?1.35:1;if(war)burst(14+war*5,HEAT[heat(war)],90+war*14,y);
+function slice(y,war=0){places.cheer(war?3:1);if(still)return wait(200);const t0=now,big=war?1.35:1;if(war)burst(14+war*5,HEAT[heat(war)],90+war*14,y);
   fx.push(()=>{const q=(now-t0)/260;blade.visible=q<1;const w=150*big*Math.sin(Math.PI*clamp(q));blade.scale.set(w,2.5*big,5*big);blade.position.set((q-.5)*170,y+14-q*12,Z.mid+(.5-q)*90);return q<1});return wait(280)}
 
 /* ---------- Effects of the special cards: loose blocks around the pile ---------- */
@@ -229,6 +229,7 @@ function shake(by,ms){shakeAt=now;shakeBy=by;shakeFor=ms;fx.push(()=>{look();ret
 // A battle gets hotter with every round: tan, orange, red, then almost white. From round 4 on only the amount still grows.
 const HEAT=[['#d9a066','#8f563b'],['#e8863c','#d9a066'],['#d95763','#e8863c'],['#fff1c9','#d95763','#e8863c']],heat=n=>Math.min(HEAT.length,Math.max(1,n))-1;
 function battle(n){
+  places.cheer(n);
   const r=Math.min(n,7),c=HEAT[heat(n)];
   for(let w=0;w<Math.min(3,1+Math.floor(r/2));w++)wave(c[w%c.length],{to:52+r*9,n:36+r*3,high:14+r*4,size:9+r*.9,dur:480+r*30,delay:w*120});
   burst(8+r*7,c,85+r*13,gameState.pile.length*PITCH*.4);shake(1.2+r*.9,200+r*35);
@@ -589,6 +590,11 @@ el.onkeydown=e=>{
 let tx=0,tz=0,fit={d:1200,ph:1,tz:0},near=0,nearTo=0,shade=true;
 // 0 is the slow view behind the menus, 1 is the view for playing.
 let gloomNow=0,gloomTo=0;function gloom(v){if(v!==gloomTo){gloomTo=v;dirty=true}}
+// Where the table stands. For now the address chooses it: #tavern, #bar or #park.
+const places=Places.make(S);let placeName='tavern';try{placeName=localStorage.getItem('danisz_place')||placeName}catch(e){}
+const fromHash=()=>{const h=location.hash.slice(1);if(!Places.names.includes(h))return;setPlace(h)};
+function setPlace(n){placeName=Places.names.includes(n)?n:'tavern';try{localStorage.setItem('danisz_place',placeName)}catch(e){}if(board){const back=places.set(placeName,{P,HX,HZ});if(back)R.setClearColor(back);dirty=shade=true}}
+addEventListener('hashchange',fromHash);
 function look(){
   const e=smooth(near),sway=still?.3:Math.sin(now/5200)*.38,a=sway*(1-e),p=fit.ph*e+.66*(1-e),d=fit.d*(e+(P?.82:.72)*(1-e));
   const lamp=(1-gloomNow)*(1-hush);A.intensity=(.3+.34*e)*lamp;L.intensity=(.2+.28*e)*lamp; // the table is dimmer behind the menus
@@ -597,7 +603,7 @@ function look(){
   C.updateMatrixWorld(true);
 }
 function size(){
-  const b=$('game-container').getBoundingClientRect(),w=VW=Math.round(b.width)||innerWidth,h=VH=Math.round(b.height)||innerHeight,portrait=w/h<.85;if(!board||portrait!==P)setTable(portrait);
+  const b=$('game-container').getBoundingClientRect(),w=VW=Math.round(b.width)||innerWidth,h=VH=Math.round(b.height)||innerHeight,portrait=w/h<.85;if(!board||portrait!==P)setTable(portrait);setPlace(placeName);
   R.setSize(w,h,false);C.aspect=w/h;
   const low=h<=480,ph=P?1.12:.98,top=low?14:P?132:64,bot=low?8:84,side=low?150:10;tilt=ph*.93;
   const pts=[];for(const x of[-1,1])pts.push([x*HX,8,-HZ],[x*HX,-20,HZ],[x*HX*.8,90,-240],[x*(HX-22),0,300],[x*(HX-22),60,300]);
@@ -695,7 +701,7 @@ function tick(n){
   const raw=n-before,dt=Math.min(100,raw);before=now=n;for(let i=timers.length-1;i>=0;i--)if(timers[i].at<=now)timers.splice(i,1)[0].r();
   for(const u of cards.values())if(u.mv){move(u);dirty=shade=true}
   for(let i=fx.length-1;i>=0;i--){dirty=true;if(!fx[i]())fx.splice(i,1)}
-  burn();shine();turnLight();runClock();
+  burn();shine();turnLight();runClock();if(places.tick(n,still,(1-gloomNow)*(1-hush),playing&&seen&&seen.ai.hand.length?Math.min(40,seen.ai.hand.length>1?HX*1.25/(seen.ai.hand.length-1):0)*(seen.ai.hand.length-1)/2+29:null))dirty=true;
   if(gloomNow!==gloomTo){gloomNow=still||Math.abs(gloomTo-gloomNow)<.02?gloomTo:gloomNow+(gloomTo-gloomNow)*Math.min(1,dt/120);look();dirty=true}
   if(Blocks.more)dirty=true;
   if(near!==nearTo){near=nearTo>near?Math.min(nearTo,near+dt/1100):Math.max(nearTo,near-dt/1100);look();counts();dirty=true}
@@ -704,6 +710,7 @@ function tick(n){
   if(!playing&&!document.hidden&&Wares.draw(R,n,still))dirty=true;
   if(dirty&&!document.hidden){if(shade)R.shadowMap.needsUpdate=true;shade=false;drawn=n;cull();R.setViewport(0,0,VW,VH);R.clear();R.render(S,C);if(logoBox&&logoBox.height&&!playing)drawLogo();Blocks.draw(R,n,VW,VH,still,playing);dirty=false;pace(raw)}
 }
+fromHash();
 requestAnimationFrame(function loop(n){tick(n);requestAnimationFrame(loop)});
 setInterval(()=>{if(document.hidden)tick(performance.now())},250); // keep a match between two people going in a background tab
 size();
@@ -720,6 +727,6 @@ async function demo(rank,war=0,who='player'){
 }
 function setStill(v){still=v;document.body.classList.toggle('still',v);try{localStorage.setItem('danisz_voxel_still',v?'1':'0')}catch(e){}logoAt=now-9000;look();dirty=true}
 const api={enter,leave,get still(){return still},setStill,showToast,refresh(){if(playing){if(cards.size)show(snap());ui()}},resize:size,logo(){const had=logoBox;placeLogo();if(!had)logoAt=now},noLogo(){logoBox=null;dirty=true},
-  get busy(){return busy},get war(){return warNow},get sharp(){return sharp},get playing(){return playing},get role(){return role},get hand(){return hand},get net(){return net},cards,pick,play,take,restart,resolve,get clock(){return clock},demo,gloom,photo,sample};
+  get busy(){return busy},get war(){return warNow},get sharp(){return sharp},get playing(){return playing},get role(){return role},get hand(){return hand},get net(){return net},cards,pick,play,take,restart,resolve,setPlace,get time(){return now},get place(){return placeName},get clock(){return clock},demo,gloom,photo,sample};
 return api;
 })();

@@ -171,3 +171,6 @@ table.ranks td:first-child{width:34px;text-align:center}table.ranks :is(td,th):l
 .shop-banner-preview[data-ware]{color:#fff!important}@media(max-width:600px){.who span[data-ware]{--wh:50px;font-size:16px}}
 
 #nClock{font-size:18px}#nClock.hurry{background:var(--red);color:#fff}
+/* the texts stay readable on any place */
+#hud::before{content:"";position:absolute;inset:0 0 auto;height:130px;background:linear-gradient(#14162ae6,#14162a99 55%,transparent)}#hud.over::before{display:none}
+#status,#log{text-shadow:0 2px 0 #14162a,0 0 6px #14162a}
