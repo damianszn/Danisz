@@ -115,6 +115,16 @@ S.main={
   render(){Table.refresh()}
 };
 
+// Every effect on demand, to judge them without waiting for the right cards: open the page with #effects at the end.
+S.effects={
+  create(){screen.classList.add('low');this.render();Table.demo('A',1)},
+  shutdown(){Table.leave()},
+  render(){
+    const war=n=>t('battle',{n,turn:''}).replace(/[\s:]+$/,''),fx=(id,label,...a)=>btn('fx'+id,label,()=>Table.demo(...a),{cls:id[0]==='w'?'':'blue'});
+    put(back(()=>{history.replaceState(null,'',location.pathname+location.search);game.scene.start('menu')})+`<div class="effects"><div>${[1,2,3,4,6].map(n=>fx('w'+n,war(n),n%2?'A':'3',n)).join('')}</div><div>${fx('2','2','2')}${fx('3','3','3')}${fx('7','7','7')}${fx('8','8','8')}${fx('10','10','10')}</div></div>`);screen.classList.add('low');
+  }
+};
+
 /* The small part of Phaser's interface that the game's own panels talk to. */
 let now=null,turn=0;
 for(const[key,s]of Object.entries(S)){
@@ -138,5 +148,5 @@ function motionSwitch(){
   b.id='motion-toggle-btn';b.type='button';document.getElementById('sfx-toggle-btn').after(b);b.onclick=()=>{Table.setStill(!Table.still);show()};
   const was=window.__applyLang;window.__applyLang=l=>{was(l);show()};show();
 }
-addEventListener('DOMContentLoaded',()=>{motionSwitch();Table.leave();game.scene.start('menu');if(document.fonts)document.fonts.ready.then(()=>game.scale.resize())});
+addEventListener('DOMContentLoaded',()=>{motionSwitch();const all=location.hash==='#effects';if(!all)Table.leave();game.scene.start(all?'effects':'menu');if(document.fonts)document.fonts.ready.then(()=>game.scale.resize())});
 }

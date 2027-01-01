@@ -111,3 +111,7 @@ table.ranks td:first-child{width:34px;text-align:center}table.ranks :is(td,th):l
 @media(max-width:600px) and (min-height:481px){#status{min-height:36px}#log,#flag{position:relative;left:-82px}#log{width:calc(100vw - 28px);max-width:none;min-height:1.2em}#log span:first-child:not(:last-child){display:none}#top>div{width:0;flex:1;white-space:normal}#flag{width:max-content}}
 /* The bounce follows the switch in the settings, not the system setting. */
 #shop-bubble,#account-hint-bubble{animation:hint-bounce 1.6s ease-in-out infinite!important}body.still :is(#shop-bubble,#account-hint-bubble){animation:none!important}
+/* The page that plays every effect */
+#screen.low{justify-content:flex-end;padding:0 0 12px;pointer-events:none}#screen.low button{pointer-events:auto}
+.effects div{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:8px}.effects .vx{font-size:11px;min-width:0;min-height:44px;padding:6px 12px 12px}
+@media(orientation:landscape){.effects div{position:fixed;bottom:12px;left:12px;flex-direction:column}.effects div+div{left:auto;right:12px}}

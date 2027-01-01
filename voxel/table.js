@@ -193,26 +193,75 @@ function move(u){
   if(m.hit&&q>=.78){m.hit();m.hit=null}
   if(q>=1){u.mv=null;u.g.position.copy(u.to.p);u.g.quaternion.copy(u.to.q);detail(u,u.to.full)}
 }
-let sounded=false;const puffs=[];for(let i=0;i<30;i++){const a=i/30*Math.PI*2+rnd(i,1)*.15;puffs.push({x:Math.max(-40,Math.min(40,Math.cos(a)*60)),z:Math.max(-55,Math.min(55,Math.sin(a)*78)),vx:Math.cos(a)*(30+rnd(i,2)*50),vz:Math.sin(a)*(30+rnd(i,3)*50),vy:50+rnd(i,4)*60,s:1.8+rnd(i,5)*2,c:i%4?'#4b7a41':'#d9a066'})}
+let sounded=false,puffAt=0;const puffs=[];for(let i=0;i<30;i++){const a=i/30*Math.PI*2+rnd(i,1)*.15;puffs.push({x:Math.max(-40,Math.min(40,Math.cos(a)*60)),z:Math.max(-55,Math.min(55,Math.sin(a)*78)),vx:Math.cos(a)*(30+rnd(i,2)*50),vz:Math.sin(a)*(30+rnd(i,3)*50),vy:50+rnd(i,4)*60,s:1.8+rnd(i,5)*2,c:i%4?'#4b7a41':'#d9a066'})}
 const puff=build(puffs.map(v=>({x:0,y:0,z:0,w:1,h:1,d:1,c:v.c})),true);puff.frustumCulled=false;puff.visible=false;S.add(puff);
-function thud(){if(!sounded){sounded=true;sfxCardPlace()}if(still)return;const t0=now;fx.length=0;fx.push(()=>{const t=(now-t0)/1000;puff.visible=t<.6;
+function thud(){if(!sounded){sounded=true;sfxCardPlace()}if(still)return;const t0=puffAt=now;fx.push(()=>{if(puffAt!==t0)return false;shade=true;const t=(now-t0)/1000;puff.visible=t<.6;
   if(puff.visible){puffs.forEach((v,i)=>{const e=v.s*(1-t/.6);o.position.set(v.x+v.vx*t,Math.max(1,1+v.vy*t-150*t*t),Z.mid+v.z+v.vz*t);o.scale.set(e,e,e);o.updateMatrix();puff.setMatrixAt(i,o.matrix)});puff.instanceMatrix.needsUpdate=true}return t<.6})}
 const blade=new THREE.Mesh(box,new THREE.MeshBasicMaterial({color:0xffffff}));blade.visible=false;blade.rotation.y=.5;S.add(blade);
-function slice(y){if(still)return wait(200);const t0=now;fx.push(()=>{const q=(now-t0)/260;blade.visible=q<1;const w=150*Math.sin(Math.PI*clamp(q));blade.scale.set(w,2.5,5);blade.position.set((q-.5)*170,y+14-q*12,Z.mid+(.5-q)*90);return q<1});return wait(280)}
+function slice(y,war=0){if(still)return wait(200);const t0=now,big=war?1.35:1;if(war)burst(14+war*5,HEAT[heat(war)],90+war*14,y);
+  fx.push(()=>{const q=(now-t0)/260;blade.visible=q<1;const w=150*big*Math.sin(Math.PI*clamp(q));blade.scale.set(w,2.5*big,5*big);blade.position.set((q-.5)*170,y+14-q*12,Z.mid+(.5-q)*90);return q<1});return wait(280)}
+
+/* ---------- Effects of the special cards: loose blocks around the pile ---------- */
+// Every block has a path: f(q) gives x, y, z and its three sizes for q from 0 to 1.
+const MAXB=420,bits=new THREE.InstancedMesh(box,new THREE.MeshBasicMaterial(),MAXB),loose=[];bits.setColorAt(0,k.set('#fff'));bits.count=0;bits.frustumCulled=false;S.add(bits);
+function bit(c,dur,delay,f){if(loose.length<MAXB)loose.push({c,dur,t0:now+delay,f});if(loose.length===1)fx.push(flow)}
+function flow(){
+  let n=0;for(let i=loose.length-1;i>=0;i--){const b=loose[i],q=(now-b.t0)/b.dur;if(q>=1){loose.splice(i,1);continue}if(q<0)continue;
+    const[x,y,z,a,h,d]=b.f(q);if(a<=.05||h<=.05)continue;o.position.set(x,y,z);o.scale.set(a,h,d);o.updateMatrix();bits.setMatrixAt(n,o.matrix);bits.setColorAt(n,k.set(b.c));n++}
+  bits.count=n;bits.instanceMatrix.needsUpdate=true;bits.instanceColor.needsUpdate=true;return loose.length>0;
+}
+o.rotation.set(0,0,0);
+// A point on the outline of a card that has grown by g on every side, u from 0 to 1.
+function rim(u,g){const w=42+g,h=57+g,l=4*(w+h);let a=(u%1)*l;if(a<2*w)return[a-w,-h];a-=2*w;if(a<2*h)return[w,a-h];a-=2*h;if(a<2*w)return[w-a,h];return[-w,h-(a-2*w)]}
+function wave(c,{from=2,to=70,n=40,high=8,dur=560,delay=0,size=10}){for(let i=0;i<n;i++)bit(c,dur,delay,q=>{const e=1-(1-q)*(1-q),[x,z]=rim(i/n,from+(to-from)*e),h=high*Math.sin(Math.PI*q)*(.7+.3*rnd(i,n));const a=size*(1-q*.35);return[x,h/2,Z.mid+z,a,h,a]})}
+function burst(n,colors,up,y=0){for(let i=0;i<n;i++){const[x,z]=rim(Math.random(),0),a=Math.random(),v=.5+Math.random()*.9,dx=x*v*1.2,dz=z*v*.9,s=4+a*6,T=.62+a*.25;
+  bit(colors[i%colors.length],T*1000,0,q=>{const t=q*T,e=s*(1-q*q);return[x+dx*t*1.6,Math.max(e/2,y+4+up*(.7+a*.6)*t-190*t*t),Z.mid+z+dz*t*1.6,e,e,e]})}}
+let shakeAt=-1e9,shakeFor=1,shakeBy=0;
+function shake(by,ms){shakeAt=now;shakeBy=by;shakeFor=ms;fx.push(()=>{look();return now<shakeAt+shakeFor+40})}
+// A battle gets hotter with every round: tan, orange, red, then almost white. From round 4 on only the amount still grows.
+const HEAT=[['#d9a066','#8f563b'],['#e8863c','#d9a066'],['#d95763','#e8863c'],['#fff1c9','#d95763','#e8863c']],heat=n=>Math.min(HEAT.length,Math.max(1,n))-1;
+function battle(n){
+  const r=Math.min(n,7),c=HEAT[heat(n)];
+  for(let w=0;w<Math.min(3,1+Math.floor(r/2));w++)wave(c[w%c.length],{to:52+r*9,n:36+r*3,high:14+r*4,size:9+r*.9,dur:480+r*30,delay:w*120});
+  burst(8+r*7,c,85+r*13,gameState.pile.length*PITCH*.4);shake(1.2+r*.9,200+r*35);
+  try{sfxTone(92+r*9,.22+r*.03,'sawtooth',0,.07+r*.008);sfxTone(184+r*34,.1,'square',.03,.05)}catch(e){}
+}
+// Small flames stand around the pile for as long as the battle lasts, one step higher each round.
+const flames=new THREE.InstancedMesh(box,new THREE.MeshBasicMaterial(),40);flames.setColorAt(0,k.set('#fff'));flames.count=0;flames.frustumCulled=false;flames.visible=false;S.add(flames);
+let warNow=0,warShown=0,flameAt=0;
+function burn(){
+  if(!warShown&&!warNow)return;if(now-flameAt<80)return;flameAt=now;dirty=true;
+  warShown+=Math.sign(warNow-warShown)*Math.min(Math.abs(warNow-warShown),warNow?.5:Math.max(.34,warShown*.2));
+  const r=Math.min(warShown,7),n=Math.min(40,Math.round(r?10+r*4:0)),c=HEAT[heat(Math.ceil(warShown))],beat=still?0:Math.floor(now/80);
+  for(let i=0;i<n;i++){const[x,z]=rim((i+.5)/n,11),h=Math.max(1.5,(8+r*3.4)*Math.min(1,r)*(.45+.55*rnd(i,beat%97)));o.position.set(x,h/2,Z.mid+z);o.scale.set(7,h,7);o.updateMatrix();flames.setMatrixAt(i,o.matrix);flames.setColorAt(i,k.set(c[Math.floor(rnd(i,beat%53+7)*c.length)]))}
+  flames.count=n;flames.visible=n>0;flames.instanceMatrix.needsUpdate=true;flames.instanceColor.needsUpdate=true;
+}
+// What a card does on landing. `who` played it, `war` is the round of the battle it is part of.
+function strike(who,cs,war){
+  if(still)return;const rank=cs[0].rank,acts=cs[0].effectiveRank||rank;let later=0;
+  if(rank==='3'&&(acts!=='3'||war)){ // copy: an outline of the card lifts off the pile, then the copied card does its thing
+    for(let i=0;i<34;i++)bit('#cbdbfc',460,0,q=>{const[x,z]=rim(i/34,-2),e=6.5*Math.min(1,(1-q)*2.5);return[x,8+gameState.pile.length*PITCH+34*(1-(1-q)*(1-q)),Z.mid+z,e,e,e]});later=200}
+  const then=f=>later?wait(later).then(f):f();
+  if(war)then(()=>battle(war));
+  else if(acts==='2')wave('#cbdbfc',{to:92,n:52,high:9,dur:760}),wave('#5b6ee1',{to:70,n:44,high:7,dur:760,delay:130}); // reset: a calm ripple
+  else if(acts==='7')then(()=>{for(let w=0;w<2;w++)wave(w?'#8f563b':'#d9a066',{from:64,to:3,n:40,high:18-w*4,dur:460,delay:w*90})}); // lower: a frame closes in on the pile
+  else if(acts==='8')then(()=>{const z=who==='player'?-68:60,rows=Math.min(3,cs.length); // block: a wall comes up before the player who is skipped
+    for(let w=0;w<rows;w++)for(let i=0;i<21;i++){const m=Math.abs(i-10);bit((i+w)%2?'#5b6ee1':'#37439b',900,m*14+w*60,q=>{const h=(26+w*9)*smooth(q/.18)*(1-smooth((q-.72)/.28));return[(i-10)*8,h/2,z+w*(who==='player'?-6:6),7.4,h,6]})}});
+}
 
 /* ---------- From the rules to the table ---------- */
-let role=null,net=null,playing=false,sending=0,optimistic=null,queue=[],nextMove=null;
+let role=null,net=null,playing=false,showing=false,sending=0,optimistic=null,queue=[],nextMove=null;
 let hand=[],groupId=null,choosing=false,busy=false,cur=0,keys=false,seen=null,run=0;
 const has=(a,c)=>a.some(q=>q.id===c.id);
 const isSel=c=>selected.some(s=>s.id===c.id);
-const snap=()=>({deck:[...gameState.deck],pile:[...gameState.pile],discardOut:[...gameState.discardOut],cutBatches:[...gameState.cutBatches],winner:gameState.winner,player:copy(gameState.player),ai:copy(gameState.ai)});
+const snap=()=>({deck:[...gameState.deck],pile:[...gameState.pile],discardOut:[...gameState.discardOut],cutBatches:[...gameState.cutBatches],winner:gameState.winner,war:gameState.war&&!gameState.winner?gameState.war.round||1:0,player:copy(gameState.player),ai:copy(gameState.ai)});
 const copy=p=>({hand:[...p.hand],faceUp:[...p.faceUp],faceDown:[...p.faceDown]});
 function show(v,opt={}){
   seen=v;const m=poses(v);let end=0,i=0;
   const order=[...m.keys()].filter(id=>{const a=cards.get(id).to,b=m.get(id);return!a||a.p.distanceTo(b.p)>30}).sort((a,b)=>m.get(a).p.y-m.get(b).p.y);
   const rank=new Map(order.map((id,n)=>[id,n])),gap=opt.gap??Math.min(70,500/Math.max(1,order.length));
   for(const[id,p]of m){const u=cards.get(id),n=opt.drop?opt.drop.indexOf(id):-1;
-    end=Math.max(end,n>=0?go(u,p,{drop:true,delay:n*130,hit:n===opt.drop.length-1?thud:null}):go(u,p,{delay:rank.has(id)?rank.get(id)*gap:0,arc:opt.arc}))}
+    end=Math.max(end,n>=0?go(u,p,{drop:true,delay:n*130,hit:n===opt.drop.length-1?()=>{thud();if(opt.hit)opt.hit()}:null}):go(u,p,{delay:rank.has(id)?rank.get(id)*gap:0,arc:opt.arc}))}
   paint();return wait(end+20);
 }
 function paint(){ // greyed cards in Easy, as in the game
@@ -264,11 +313,12 @@ async function animate(who,res,before,id,landed){
     if(res.fromZone==='faceDown'&&res.card){ // turn the blind card over and leave time to read it
       const z=who==='player'?Z.me:Z.ai;go(cards.get(res.card.id),lie((res.card.slot-1)*SX,40,z,0,true),{force:true});
       await wait(1100);if(id!==run)return}
-    sfxShuffle(res.takenCount);await show(snap(),{arc:60});
+    warNow=0;sfxShuffle(res.takenCount);await show(snap(),{arc:60});
   }else{
     const cs=res.cards||[res.card],ids=cs.map(c=>c.id);lay(before,cs);
-    if(!landed)await show(before,{drop:ids,gap:0});if(id!==run)return;
-    if(res.replay){await wait(still?250:120);sfxShuffle(cs.length);await slice(before.pile.length*PITCH);if(id!==run)return;await show(snap(),{arc:90,gap:28})}
+    const was=before.war,war=gameState.war&&!gameState.winner?gameState.war.round||1:0,hit=()=>{if(!res.replay&&!res.ended)strike(who,cs,war);if(!res.replay)warNow=war};
+    if(landed)hit();else await show(before,{drop:ids,gap:0,hit});if(id!==run)return;
+    if(res.replay){await wait(still?250:120);sfxShuffle(cs.length);await slice(before.pile.length*PITCH,was);warNow=0;if(id!==run)return;await show(snap(),{arc:90,gap:28})}
     else await show(snap());
   }
 }
@@ -282,7 +332,7 @@ async function act(who,fn){
 }
 // After every move: show the result, then take whatever arrived meanwhile, or let the computer play.
 function settle(id){
-  busy=false;cur=Math.min(cur,Math.max(0,hand.length-1));show(snap());
+  busy=false;cur=Math.min(cur,Math.max(0,hand.length-1));show(snap());warNow=seen.war;
   if(gameState.winner)maybeReportMatchResult(api,role,net&&net.lobbyId,net&&net.ranked);
   ui();
   if(role==='guest'){if(queue.length)apply(queue.shift());return}
@@ -400,7 +450,9 @@ let tx=0,tz=0,fit={d:1200,ph:1,tz:0},near=0,nearTo=0,shade=true;
 function look(){
   const e=smooth(near),sway=still?.3:Math.sin(now/5200)*.38,a=sway*(1-e),p=fit.ph*e+.66*(1-e),d=fit.d*(e+(P?.82:.72)*(1-e));
   A.intensity=.3+.34*e;L.intensity=.2+.28*e; // the table is dimmer behind the menus
-  const z=fit.tz*e;C.position.set(Math.sin(a)*Math.cos(p)*d,Math.sin(p)*d,z+Math.cos(a)*Math.cos(p)*d);C.lookAt(0,0,z);C.updateMatrixWorld(true);
+  const z=fit.tz*e;C.position.set(Math.sin(a)*Math.cos(p)*d,Math.sin(p)*d,z+Math.cos(a)*Math.cos(p)*d);C.lookAt(0,0,z);
+  const left=1-(now-shakeAt)/shakeFor;if(left>0&&!still){const a=shakeBy*left*left;C.position.x+=Math.sin(now*.11)*a;C.position.y+=Math.sin(now*.083+1)*a*.7;C.position.z+=Math.sin(now*.097+2)*a*.6}
+  C.updateMatrixWorld(true);
 }
 function size(){
   const b=$('game-container').getBoundingClientRect(),w=VW=Math.round(b.width)||innerWidth,h=VH=Math.round(b.height)||innerHeight,portrait=w/h<.85;if(!board||portrait!==P)setTable(portrait);
@@ -415,7 +467,7 @@ function size(){
     tz+=((ay0+ay1)/2-(y0+y1)/2)*d*Math.tan(Math.PI/12)*.8;
     d*=1+(Math.max(x1/ax,(y1-y0)/(ay1-ay0))-1)*.7;
   }
-  fit={d,ph,tz};if(playing){if(cards.size)show(snap());ui()}else if(cards.size)decorate();look();placeLogo();dirty=shade=true;
+  fit={d,ph,tz};if(playing){if(cards.size)show(snap());ui()}else if(cards.size&&!showing)decorate();look();placeLogo();dirty=shade=true;
 }
 
 /* ---------- The name of the game, in blocks ---------- */
@@ -446,7 +498,7 @@ function fill(list){
 }
 const stack=(i,x=DX)=>lie(x+(rnd(i,3)-.5)*2.4,i*PITCH,Z.mid+(rnd(i,7)-.5)*2.4,0,false,true);
 async function deal(id){
-  busy=true;selected=[];groupId=null;choosing=false;drag=null;noteUntil=0;$('again').disabled=false;
+  busy=true;warNow=0;selected=[];groupId=null;choosing=false;drag=null;noteUntil=0;$('again').disabled=false;
   const all=everyCard(gameState);fill(all);sfxShuffle(8);ui();
   let end=0;all.forEach((c,i)=>{end=Math.max(end,go(cards.get(c.id),stack(i),{delay:i*5,dur:380,arc:70,force:true}))});
   await wait(end+80);if(id!==run)return;await show(snap(),{gap:75});if(id!==run)return;
@@ -462,7 +514,7 @@ async function enter(match){
   role=match?match.role:null;net=match?{lobbyId:match.lobbyId,ranked:!!match.ranked,name:match.opponentPseudo||null,elo:match.opponentElo,banner:match.opponentBanner||null,started:false}:null;
   sending=0;optimistic=null;queue=[];nextMove=null;selected=[];busy=true;seen=null;hand=[];cur=0;keys=false;
   gameState=role==='guest'?createEmptyOnlineState():createGame();
-  playing=true;hud.hidden=false;nearTo=1;if(still)near=1;el.tabIndex=0;ui();
+  playing=true;showing=false;hud.hidden=false;nearTo=1;if(still)near=1;el.tabIndex=0;ui();
   // both players see the same deck, chosen as in the game
   await loadDeck(match?(role==='host'?pickShared(match.lobbyId,'deck',mine,match.opponentCardDeck):pickShared(match.lobbyId,'deck',match.opponentCardDeck,mine)):mine);
   if(id!==run)return;
@@ -483,7 +535,7 @@ function decorate(){[...cards.values()].forEach((u,i)=>{if(i<18){facing[i]=facin
 let flipAt=3000;
 async function leave(){
   if(role&&window.DaniszOnline)DaniszOnline.leaveGameChannel();
-  const id=++run;playing=false;role=null;net=null;queue=[];busy=false;drag=null;selected=[];hud.hidden=true;$('end').hidden=true;$('toast').hidden=true;nearTo=0;if(still)near=0;el.tabIndex=-1;el.style.cursor='';
+  const id=++run;playing=showing=false;role=null;net=null;queue=[];busy=false;drag=null;selected=[];hud.hidden=true;warNow=0;$('end').hidden=true;$('toast').hidden=true;nearTo=0;if(still)near=0;el.tabIndex=-1;el.style.cursor='';
   await loadDeck(null);if(id!==run)return;if(!cards.size)fill(shuffle(buildDeck()));for(const u of cards.values())u.front.material=lit;decorate();
 }
 let before=0,drawn=0,slow=0,seenFrames=0,sharp=Math.min(devicePixelRatio,2);
@@ -500,9 +552,10 @@ function pace(gap){
 function tick(n){
   const raw=n-before,dt=Math.min(100,raw);before=now=n;for(let i=timers.length-1;i>=0;i--)if(timers[i].at<=now)timers.splice(i,1)[0].r();
   for(const u of cards.values())if(u.mv){move(u);dirty=shade=true}
-  for(let i=fx.length-1;i>=0;i--){dirty=shade=true;if(!fx[i]())fx.splice(i,1)}
+  for(let i=fx.length-1;i>=0;i--){dirty=true;if(!fx[i]())fx.splice(i,1)}
+  burn();
   if(near!==nearTo){near=nearTo>near?Math.min(nearTo,near+dt/1100):Math.max(nearTo,near-dt/1100);look();counts();dirty=true}
-  else if(!playing&&!still&&n-drawn>12){look();dirty=true;
+  else if(!playing&&!showing&&!still&&n-drawn>12){look();dirty=true;
     if(n>flipAt&&cards.size){flipAt=n+1400;const i=Math.floor(Math.random()*18),u=[...cards.values()][i];if(u&&!u.mv){facing[i]=!facing[i];go(u,ring(i,facing[i]),{force:true,dur:620,arc:64})}}}
   if(dirty&&!document.hidden){if(shade)R.shadowMap.needsUpdate=true;shade=false;drawn=n;cull();R.clear();R.render(S,C);if(logoBox&&logoBox.height&&!playing)drawLogo();dirty=false;pace(raw)}
 }
@@ -510,8 +563,18 @@ requestAnimationFrame(function loop(n){tick(n);requestAnimationFrame(loop)});
 setInterval(()=>{if(document.hidden)tick(performance.now())},250); // keep a match between two people going in a background tab
 size();
 new ResizeObserver(()=>{const b=$('game-container').getBoundingClientRect();if(Math.round(b.width)!==VW||Math.round(b.height)!==VH)game?game.scale.resize():size()}).observe($('game-container'));
+// Plays one effect with a real put-down, for the page that shows them all.
+async function demo(rank,war=0,who='player'){
+  const id=++run;playing=false;showing=true;role=null;hud.hidden=true;nearTo=1;if(still)near=1;if(!faces)await loadDeck(null);if(id!==run)return;
+  gameState=createEmptyOnlineState();const all=shuffle(buildDeck());if(!cards.size)fill(all);for(const u of cards.values())u.front.material=lit;
+  const take=f=>all.splice(all.findIndex(f),1)[0],card=take(c=>c.rank===rank),low=take(c=>c.rank==='5'),top=war?take(c=>c.rank==='A'):take(c=>c.rank==='6'),v=snap();
+  card.effectiveRank=rank==='3'?(war?'A':'7'):rank;v.deck=all;v.pile=[low,top];v[who].hand=[card];warNow=Math.max(0,war-1);
+  await show(v,{gap:4,arc:20});if(id!==run)return;await wait(250);if(id!==run)return;v[who].hand=[];v.pile=[low,top,card];gameState.pile=v.pile;sounded=false;
+  await show(v,{drop:[card.id],gap:0,hit:()=>{if(rank==='10')return;strike(who,[card],war);warNow=war}});if(id!==run)return;
+  if(rank==='10'){await wait(120);sfxShuffle(3);await slice(3*PITCH,war);warNow=0;if(id!==run)return;v.discardOut=v.pile;v.pile=[];v.cutBatches=[{angle:80,count:3}];await show(v,{arc:90,gap:28})}
+}
 function setStill(v){still=v;document.body.classList.toggle('still',v);try{localStorage.setItem('danisz_voxel_still',v?'1':'0')}catch(e){}logoAt=now-9000;look();dirty=true}
 const api={enter,leave,get still(){return still},setStill,showToast,refresh(){if(playing){if(cards.size)show(snap());ui()}},resize:size,logo(){const had=logoBox;placeLogo();if(!had)logoAt=now},noLogo(){logoBox=null;dirty=true},
-  get busy(){return busy},get sharp(){return sharp},get playing(){return playing},get role(){return role},get hand(){return hand},get net(){return net},cards,pick,play,take,restart,resolve};
+  get busy(){return busy},get war(){return warNow},get sharp(){return sharp},get playing(){return playing},get role(){return role},get hand(){return hand},get net(){return net},cards,pick,play,take,restart,resolve,demo};
 return api;
 })();
