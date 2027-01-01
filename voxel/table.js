@@ -143,12 +143,19 @@ const qx=new Q4(),qy=new Q4(),qz=new Q4(),AX=new V3(1,0,0),AY=new V3(0,1,0),AZ=n
 const turn=(x,z,flip)=>new Q4().copy(qx.setFromAxisAngle(AX,x)).multiply(qz.setFromAxisAngle(AZ,z)).multiply(qy.setFromAxisAngle(AY,flip?Math.PI:0));
 const lie=(x,y,z,a,up,full=true,s=1)=>({p:new V3(x,y+2.6*s,z),q:turn(-Math.PI/2,a,!up),s,full});
 const PITCH=2.2;let tilt=1;
+// The card that the 3s on top of the pile copy, or null.
+function copied(pile){
+  const t=pile[pile.length-1];if(!t||t.rank!=='3'||!t.effectiveRank||t.effectiveRank==='3')return null;
+  let i=pile.length-1;while(i>=0&&pile[i].rank==='3')i--;return pile[i]&&pile[i].rank===t.effectiveRank?pile[i]:null;
+}
 const mode=()=>role?'normal':difficulty; // a match between two people has no difficulty
 function poses(v){
   const m=new Map(),put=(c,p)=>m.set(c.id,p);
   v.deck.forEach((c,i)=>put(c,lie(DX+(rnd(i,3)-.5)*2.4,i*PITCH,Z.mid+(rnd(i,7)-.5)*2.4,0,false,i>v.deck.length-2)));
   // pile: the last three cards fan out, so you can see what a 3 would copy
-  const n=v.pile.length;v.pile.forEach((c,i)=>{const d=n-1-i,a=d===0?0:d===1?.27:d===2?.52:.52+(rnd(i,5)-.5)*.16,px=40,pz=55;
+  const n=v.pile.length,src=copied(v.pile),at=src?v.pile.indexOf(src):n;v.pile.forEach((c,i)=>{const d=n-1-i,a=i>at?d*.07:d===0?0:d===1?.27:d===2?.52:.52+(rnd(i,5)-.5)*.16,px=40,pz=55;
+    // the card a 3 copies stays out on the left, so its number can be read
+    if(c===src)return put(c,lie(P?-26:-46,i*PITCH,Z.mid-4,0,true));
     put(c,lie(px-Math.cos(a)*px-Math.sin(a)*pz*.55,i*PITCH,Z.mid+Math.sin(a)*px*.35,a,true,d<5))});
   let j=0;const batches=[];v.cutBatches.forEach(b=>{for(let q=0;q<b.count;q++)batches.push([b.angle,q===b.count-1])});
   v.discardOut.forEach((c,i)=>{const[a,last]=batches[i]||[90,true];put(c,lie(-DX+(rnd(i,11)-.5)*6,i*PITCH*.8,Z.mid+(rnd(i,13)-.5)*6,(a-90)*Math.PI/180,false,last||i===v.discardOut.length-1))});
@@ -236,10 +243,28 @@ function burn(){
   for(let i=0;i<n;i++){const[x,z]=rim((i+.5)/n,11),h=Math.max(1.5,(8+r*3.4)*Math.min(1,r)*(.45+.55*rnd(i,beat%97)));o.position.set(x,h/2,Z.mid+z);o.scale.set(7,h,7);o.updateMatrix();flames.setMatrixAt(i,o.matrix);flames.setColorAt(i,k.set(c[Math.floor(rnd(i,beat%53+7)*c.length)]))}
   flames.count=n;flames.visible=n>0;flames.instanceMatrix.needsUpdate=true;flames.instanceColor.needsUpdate=true;
 }
-// The 3 and the 7 only move the real cards. A nudged card always ends where it was; a real move takes over at once.
+// The 7 and the cards it bows only move the real cards. A nudged card always ends where it was; a real move takes over at once.
 function nudge(u,dur,delay,f){const t0=now+delay;fx.push(()=>{if(u.mv||!u.to)return false;if(now<t0)return true;const q=(now-t0)/dur;shade=true;u.g.position.copy(u.to.p);if(q>=1)return false;const[x,y,z]=f(q);u.g.position.x+=x;u.g.position.y+=y;u.g.position.z+=z;return true})}
-// 3: the card it copies slides out from under it and back.
-const peek=c=>nudge(cards.get(c.id),620,90,q=>{const e=smooth(q/.35)*(1-smooth((q-.6)/.4));return[-34*e,0,-6*e]});
+// 3: the card it copies stays out under it, in a soft light, with its number on gold, until the pile changes.
+const glowMap=(()=>{const w=28,h=34,c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const dx=Math.max(0,Math.abs(x-13.5)*5-36),dy=Math.max(0,Math.abs(y-16.5)*5-51),a=clamp(1-Math.hypot(dx,dy)/32);g.fillStyle=`rgba(255,214,110,${(Math.round(a*a*6)/6*.85).toFixed(2)})`;g.fillRect(x,y,1,1)}
+  const t=new THREE.CanvasTexture(c);t.magFilter=t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;return t})();
+const halo=new THREE.Mesh(new THREE.PlaneGeometry(140,170),new THREE.MeshBasicMaterial({map:glowMap,transparent:true,depthWrite:false,opacity:0}));
+const tab=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:0xffc94d,transparent:true,depthWrite:false,opacity:0}));
+halo.visible=tab.visible=false;S.add(halo,tab);
+let glowId=null,glowWant=null,glowAt=0,glow=0,glowT=0;
+function glowOn(c,delay){glowWant=c?c.id:null;glowAt=now+delay}
+function shine(){
+  const dt=Math.min(100,now-glowT);glowT=now;if(!playing&&!showing)glowWant=null;
+  if(glowId===null&&glowWant===null)return;
+  const on=glowWant!==null&&now>=glowAt;if(glow<=0){if(!on){if(glowId!==null){glowId=null;halo.visible=tab.visible=false;dirty=true}return}glowId=glowWant}
+  const u=cards.get(glowId),to=on&&glowId===glowWant&&u?1:0;if(glow===to&&!(u&&u.mv))return;
+  glow=still||!u?to:to?Math.min(1,glow+dt/380):Math.max(0,glow-dt/180);dirty=true;if(!u){halo.visible=tab.visible=false;return}
+  const e=smooth(glow),[x,y,w,h]=deckNow==='kerenelpixel'?[1,3,12,23]:[1,14,13,19];
+  halo.visible=tab.visible=glow>0;halo.material.opacity=e;tab.material.opacity=e*.9;
+  halo.quaternion.copy(u.g.quaternion);halo.position.set(0,0,-1.9).applyQuaternion(u.g.quaternion).add(u.g.position);halo.scale.setScalar(.86+.14*e);
+  tab.quaternion.copy(u.g.quaternion);tab.position.set(x+w/2-40,55-y-h/2,(PAPER+INK)/2).applyQuaternion(u.g.quaternion).add(u.g.position);tab.scale.set(w,h,1);
+}
 // 7: the cards that are now too high bow for a moment in the hand of the one who has to answer.
 // The card itself shrinks in the same movement, with a small high sound, so you see that it is the one doing it.
 // The other player's hand bows as a whole, so it never tells which cards are in it.
@@ -276,7 +301,7 @@ function wall(z,rows){
 // What a card does on landing. `who` played it, `war` is the round of the battle it is part of.
 function strike(who,cs,war){
   if(still)return;const rank=cs[0].rank,acts=cs[0].effectiveRank||rank;let later=0;
-  if(rank==='3'&&(acts!=='3'||war)){const c=gameState.pile.slice(0,-cs.length).reverse().find(c=>c.rank===acts);if(c){peek(c);later=420}}
+  if(rank==='3'&&(acts!=='3'||war)){const c=gameState.pile.slice(0,-cs.length).reverse().find(c=>c.rank===acts);if(c)later=420}
   const id=run,then=f=>later?wait(later).then(()=>{if(id===run)f()}):f();
   if(war)then(()=>battle(war));
   else if(acts==='2')then(()=>silence(cs));
@@ -292,11 +317,11 @@ const isSel=c=>selected.some(s=>s.id===c.id);
 const snap=()=>({deck:[...gameState.deck],pile:[...gameState.pile],discardOut:[...gameState.discardOut],cutBatches:[...gameState.cutBatches],winner:gameState.winner,war:gameState.war&&!gameState.winner?gameState.war.round||1:0,player:copy(gameState.player),ai:copy(gameState.ai)});
 const copy=p=>({hand:[...p.hand],faceUp:[...p.faceUp],faceDown:[...p.faceDown]});
 function show(v,opt={}){
-  seen=v;const m=poses(v);let end=0,i=0;
+  seen=v;const m=poses(v),src=copied(v.pile);let end=0,i=0;glowOn(src,opt.drop&&src?600+opt.drop.length*130-130:0);
   const order=[...m.keys()].filter(id=>{const a=cards.get(id).to,b=m.get(id);return!a||a.p.distanceTo(b.p)>30}).sort((a,b)=>m.get(a).p.y-m.get(b).p.y);
   const rank=new Map(order.map((id,n)=>[id,n])),gap=opt.gap??Math.min(70,500/Math.max(1,order.length));
   for(const[id,p]of m){const u=cards.get(id),n=opt.drop?opt.drop.indexOf(id):-1;
-    end=Math.max(end,n>=0?go(u,p,{drop:true,delay:n*130,hit:n===opt.drop.length-1?()=>{thud();if(opt.hit)opt.hit()}:null}):go(u,p,{delay:rank.has(id)?rank.get(id)*gap:0,arc:opt.arc}))}
+    end=Math.max(end,n>=0?go(u,p,{drop:true,delay:n*130,hit:n===opt.drop.length-1?()=>{thud();if(opt.hit)opt.hit()}:null}):go(u,p,{delay:src&&src.id===id&&opt.drop?470+opt.drop.length*130:rank.has(id)?rank.get(id)*gap:0,arc:opt.arc}))}
   paint();return wait(end+20);
 }
 function paint(){ // greyed cards in Easy, as in the game
@@ -604,7 +629,7 @@ function tick(n){
   const raw=n-before,dt=Math.min(100,raw);before=now=n;for(let i=timers.length-1;i>=0;i--)if(timers[i].at<=now)timers.splice(i,1)[0].r();
   for(const u of cards.values())if(u.mv){move(u);dirty=shade=true}
   for(let i=fx.length-1;i>=0;i--){dirty=true;if(!fx[i]())fx.splice(i,1)}
-  burn();
+  burn();shine();
   if(gloomNow!==gloomTo){gloomNow=still||Math.abs(gloomTo-gloomNow)<.02?gloomTo:gloomNow+(gloomTo-gloomNow)*Math.min(1,dt/120);look();dirty=true}
   if(Blocks.more)dirty=true;
   if(near!==nearTo){near=nearTo>near?Math.min(nearTo,near+dt/1100):Math.max(nearTo,near-dt/1100);look();counts();dirty=true}
