@@ -336,10 +336,25 @@ function counts(){
   n('nDeck',v.deck.length||null,DX,v.deck.length*PITCH+4,Z.mid+62);n('nPile',hide||!v.pile.length?null:v.pile.length,0,v.pile.length*PITCH+4,Z.mid+62);
   n('nCut',v.discardOut.length?t('cutCount',{n:v.discardOut.length}):null,-DX,v.discardOut.length*PITCH*.8+4,Z.mid+62);
   const who=role&&net.name;let name=v.ai.hand.length&&!hide?String(v.ai.hand.length):null;
-  if(who){const b=getBanner(net.banner);name=who+(name?` (${name})`:'');if(b)name=`${b.left} ${name} ${b.right}`;const e=$('nAi'),c=net.ranked&&net.elo!=null?eloTier(net.elo).color:'#fff';
-    e.style.color=c;e.style.background=b?bannerBg(b.color):'';e.style.webkitTextStroke=b&&isColorTooClose(c,b.color)?'.5px '+darkenColor(b.color):''}
-  else $('nAi').removeAttribute('style');
+  if(who){const b=getBanner(net.banner);name=who+(name?` (${name})`:'');const e=$('nAi'),c=net.ranked&&net.elo!=null?eloTier(net.elo).color:'#fff';
+    e.style.color=c;Wares.wear(e,net.banner);e.style.webkitTextStroke=b&&isColorTooClose(c,b.color)?'.5px '+darkenColor(b.color):''}
+  else{Wares.wear($('nAi'),null);$('nAi').removeAttribute('style')}
   n('nAi',name,0,34,-HZ+2);
+}
+// A picture of a small scene with a see-through background, for the banners.
+function photo(scene,cam,w,h){
+  const ss=2,t=new THREE.WebGLRenderTarget(w*ss,h*ss),a=new Uint8Array(w*h*ss*ss*4),c=document.createElement('canvas'),d=document.createElement('canvas'),old=R.getClearColor(new THREE.Color()),alpha=R.getClearAlpha();
+  R.setRenderTarget(t);R.setClearColor(0,0);R.clear();R.render(scene,cam);R.readRenderTargetPixels(t,0,0,w*ss,h*ss,a);R.setRenderTarget(null);R.setClearColor(old,alpha);t.dispose();
+  c.width=w*ss;c.height=h*ss;const g=c.getContext('2d'),im=g.createImageData(w*ss,h*ss),row=w*ss*4;for(let y=0;y<h*ss;y++)im.data.set(a.subarray(y*row,(y+1)*row),(h*ss-1-y)*row);g.putImageData(im,0,0);
+  d.width=w;d.height=h;const q=d.getContext('2d');q.imageSmoothingQuality='high';q.drawImage(c,0,0,w,h);return d;
+}
+// The queen of spades and the back of a deck, to show it in the shop. Nothing when the file does not arrive: the flat picture stays.
+const samples=new Map();
+function sample(id){
+  if(!samples.has(id)){const n=samples.size;samples.set(id,(async()=>{try{
+    let d=DEFAULT_DECK,q='Q';if(id){const f=await fetch(`voxel/decks/${id}.json`);if(!f.ok)throw new Error(f.status);d=await f.json();q='Q'+SUIT_LETTER[SUITS.find(s=>SUIT_LETTER[s]==='S')]}
+    return{front:faceGeo(pixels(d[q])),back:faceGeo(pixels(d.back)),n}}catch(e){console.warn('[Danisz] deck not shown',id,e);samples.delete(id);return null}})())}
+  return samples.get(id);
 }
 // Shows one resolved move. `landed` holds cards that already flew to the pile before the other side confirmed them.
 async function animate(who,res,before,id,landed){
@@ -595,7 +610,8 @@ function tick(n){
   if(near!==nearTo){near=nearTo>near?Math.min(nearTo,near+dt/1100):Math.max(nearTo,near-dt/1100);look();counts();dirty=true}
   else if(!playing&&!showing&&!still&&n-drawn>12){look();dirty=true;
     if(n>flipAt&&cards.size){flipAt=n+1400;const i=Math.floor(Math.random()*18),u=[...cards.values()][i];if(u&&!u.mv){facing[i]=!facing[i];go(u,ring(i,facing[i]),{force:true,dur:620,arc:64})}}}
-  if(dirty&&!document.hidden){if(shade)R.shadowMap.needsUpdate=true;shade=false;drawn=n;cull();R.clear();R.render(S,C);if(logoBox&&logoBox.height&&!playing)drawLogo();Blocks.draw(R,n,VW,VH,still,playing);dirty=false;pace(raw)}
+  if(!playing&&!document.hidden&&Wares.draw(R,n,still))dirty=true;
+  if(dirty&&!document.hidden){if(shade)R.shadowMap.needsUpdate=true;shade=false;drawn=n;cull();R.setViewport(0,0,VW,VH);R.clear();R.render(S,C);if(logoBox&&logoBox.height&&!playing)drawLogo();Blocks.draw(R,n,VW,VH,still,playing);dirty=false;pace(raw)}
 }
 requestAnimationFrame(function loop(n){tick(n);requestAnimationFrame(loop)});
 setInterval(()=>{if(document.hidden)tick(performance.now())},250); // keep a match between two people going in a background tab
@@ -613,6 +629,6 @@ async function demo(rank,war=0,who='player'){
 }
 function setStill(v){still=v;document.body.classList.toggle('still',v);try{localStorage.setItem('danisz_voxel_still',v?'1':'0')}catch(e){}logoAt=now-9000;look();dirty=true}
 const api={enter,leave,get still(){return still},setStill,showToast,refresh(){if(playing){if(cards.size)show(snap());ui()}},resize:size,logo(){const had=logoBox;placeLogo();if(!had)logoAt=now},noLogo(){logoBox=null;dirty=true},
-  get busy(){return busy},get war(){return warNow},get sharp(){return sharp},get playing(){return playing},get role(){return role},get hand(){return hand},get net(){return net},cards,pick,play,take,restart,resolve,demo,gloom};
+  get busy(){return busy},get war(){return warNow},get sharp(){return sharp},get playing(){return playing},get role(){return role},get hand(){return hand},get net(){return net},cards,pick,play,take,restart,resolve,demo,gloom,photo,sample};
 return api;
 })();
