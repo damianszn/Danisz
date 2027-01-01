@@ -166,6 +166,6 @@ table.ranks td:first-child{width:34px;text-align:center}table.ranks :is(td,th):l
 /* Banners: a voxel plate (wares.js) with an emblem at both ends. --wh is its height; an end is 17 blocks wide for 19 high. */
 [data-ware]{--wh:30px;box-sizing:border-box;display:inline-block;height:var(--wh);line-height:calc(var(--wh)*.82)!important;padding:0 2px!important;border:0 solid transparent;border-width:0 calc(var(--wh)*17/19)!important;background:none!important;clip-path:none!important;box-shadow:none!important;white-space:nowrap;max-width:100%;text-shadow:0 2px 0 var(--edge),1px 0 0 var(--edge),-1px 0 0 var(--edge),0 -1px 0 var(--edge),1px 1px 0 var(--edge),-1px 1px 0 var(--edge)!important;-webkit-text-stroke:0!important;overflow:hidden;text-overflow:ellipsis}
 .shop-banner-preview[data-ware]{--wh:46px}#account-pseudo-display[data-ware]{--wh:40px}.who span[data-ware]{--wh:58px}#nAi[data-ware]{--wh:34px}
-.shop-banner-preview.deck{background:none;padding:0;clip-path:none;box-shadow:none}.ware3d{width:120px;height:150px;display:block}.ware3d[hidden]{display:none}
-.sr{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden;clip-path:inset(50%);box-shadow:none!important}
+.shop-banner-preview.deck{background:none!important;padding:0!important;clip-path:none!important;box-shadow:none!important;border:0!important}.ware3d{width:120px;height:150px;display:block}.ware3d[hidden]{display:none}
+.shop-banner-preview img.sr{position:absolute!important;width:1px!important;height:1px!important;opacity:0;box-shadow:none!important}
 .shop-banner-preview[data-ware]{color:#fff!important}@media(max-width:600px){.who span[data-ware]{--wh:50px;font-size:16px}}
