@@ -36,7 +36,8 @@ function picture(b){
 function wear(e,id,text){
   const b=getBanner(id);if(text!==undefined&&e.textContent!==text)e.textContent=text;if((e.dataset.ware||'')===(b?b.id:''))return;
   if(!b){delete e.dataset.ware;e.style.borderImage='';return}
-  e.dataset.ware=b.id;e.style.setProperty('--edge',mix(b.color,'#05060f',.72));e.style.background='none';e.style.padding='';e.style.borderRadius='';e.style.borderImage=`url(${picture(b)}) 0 ${CAP*PX} fill / 1 / 0 round`;
+  let pic;try{pic=picture(b)}catch(x){console.warn('[Danisz] banner not drawn',x);e.style.background=bannerBg(b.color);return}
+  e.dataset.ware=b.id;e.style.setProperty('--edge',mix(b.color,'#05060f',.72));e.style.background='none';e.style.padding='';e.style.borderRadius='';e.style.borderImage=`url(${pic}) 0 ${CAP*PX} fill / 1 / 0 round`;
 }
 /* ---------- Decks ---------- */
 const S=light(new THREE.Scene()),C=new THREE.PerspectiveCamera(24,.8,10,2000),lit=new THREE.MeshLambertMaterial({vertexColors:true}),g=new THREE.Group(),front=new THREE.Mesh(box,lit),back=new THREE.Mesh(box,lit),body=new THREE.Mesh(box,new THREE.MeshLambertMaterial());
@@ -61,5 +62,7 @@ function draw(R,now,still){
   }
   return any;
 }
-return{wear,deck,draw};
+// A picture that cannot be drawn must never keep the shop or a match from opening.
+const safe=f=>(...a)=>{try{return f(...a)}catch(e){console.warn('[Danisz] shop picture not drawn',e);return false}};
+return{wear:safe(wear),deck:safe(deck),draw:safe(draw)};
 })();

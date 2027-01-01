@@ -1,4 +1,5 @@
 # Run after changing a card drawing or the list of decks in the shop, and before every release: python3 voxel/tools/build.py
+# RUN IT LAST, after every change to a file of the game: it also marks the files, see the end.
 # Bakes the card drawings of assets/cards into voxel/decks and voxel/cards, and puts today's date on the home screen.
 # index.html itself is edited by hand: rules, AI, texts, accounts, shop and panels. The table, menus and effects are in voxel/.
 import datetime,json,os,re,zoneinfo
@@ -69,3 +70,11 @@ for d in catalog:
   one={'back':card(C+f'decks/{d}/back.png'),**{r+l:card(C+f'decks/{d}/{l}/{f}') for l in LETTER.values() for r,f in FILES.items()}}
   open(R+f'voxel/decks/{d}.json','w').write(json.dumps(one,separators=(',',':')))
 print('decks: default',*catalog)
+
+# Every file in index.html gets a mark that changes with its content. Without it a browser can mix the new page with files it kept
+# from the version before, for up to ten minutes after a release, and then parts of the game do not open.
+import hashlib
+s=open(R+'index.html',encoding='utf-8').read()
+def mark(m):return f'{m[1]}{m[2]}?v={hashlib.md5(open(R+m[2],"rb").read()).hexdigest()[:8]}"'
+s,n=re.subn(r'((?:src|href)=")((?:voxel|js)/[^"?]+)(?:\?v=\w+)?"',mark,s);assert n>8,n
+open(R+'index.html','w',encoding='utf-8').write(s);print(n,'files marked')
