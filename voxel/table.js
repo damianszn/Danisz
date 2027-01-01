@@ -175,20 +175,20 @@ function go(u,to,opt={}){
   const t=u.to;if(t&&!opt.drop&&!opt.force&&t.p.distanceTo(to.p)<.05&&Math.abs(t.q.dot(to.q))>.99999&&t.s===to.s){if(t.full!==to.full&&!u.mv)detail(u,to.full);u.to=to;return 0}
   u.to=to;detail(u,true);
   const p=u.g.position.clone(),dist=p.distanceTo(to.p),dur=opt.dur||(opt.drop?720:Math.min(520,200+dist*.9));
-  u.mv={p,q:u.g.quaternion.clone(),s:u.g.scale.x,t0:now+(opt.delay||0),dur,drop:!!opt.drop,heavy:!!opt.heavy,arc:opt.arc??Math.min(46,dist*.16),hit:opt.hit};
+  u.mv={p,q:u.g.quaternion.clone(),s:u.g.scale.x,t0:now+(opt.delay||0),dur,drop:!!opt.drop,arc:opt.arc??Math.min(46,dist*.16),hit:opt.hit};
   return(opt.delay||0)+dur;
 }
 // The put-down from the test card: wind up, hang flat over the slot, drop, bounce.
-function dropY(a,b,q,heavy){const top=Math.max(a,b)+34,hang=b+(heavy?76:58);
+function dropY(a,b,q){const top=Math.max(a,b)+34,hang=b+58;
   if(q<.34)return a+(top-a)*smooth(q/.34);
   if(q<.54)return top+(hang-top)*smooth((q-.34)/.2);
   if(q<.78){const v=(q-.54)/.24;return hang-(hang-b)*v*v}
-  const v=(q-.78)/.22;return b+(heavy?0:6)*4*v*(1-v)*(1-v*.5)}
+  const v=(q-.78)/.22;return b+6*4*v*(1-v)*(1-v*.5)}
 function move(u){
   const m=u.mv,q=clamp((now-m.t0)/m.dur);if(now<m.t0)return;
   const e=m.drop?smooth(q/.56):smooth(q);
   u.g.position.lerpVectors(m.p,u.to.p,e);
-  u.g.position.y=m.drop?dropY(m.p.y,u.to.p.y,q,m.heavy):u.g.position.y+m.arc*4*e*(1-e);
+  u.g.position.y=m.drop?dropY(m.p.y,u.to.p.y,q):u.g.position.y+m.arc*4*e*(1-e);
   u.g.quaternion.copy(m.q).slerp(u.to.q,m.drop?smooth((q-.05)/.45):e);u.g.scale.setScalar(m.s+(u.to.s-m.s)*e);
   if(m.hit&&q>=.78){m.hit();m.hit=null}
   if(q>=1){u.mv=null;u.g.position.copy(u.to.p);u.g.quaternion.copy(u.to.q);detail(u,u.to.full)}
@@ -240,11 +240,33 @@ function burn(){
 function nudge(u,dur,delay,f){const t0=now+delay;fx.push(()=>{if(u.mv||!u.to)return false;if(now<t0)return true;const q=(now-t0)/dur;shade=true;u.g.position.copy(u.to.p);if(q>=1)return false;const[x,y,z]=f(q);u.g.position.x+=x;u.g.position.y+=y;u.g.position.z+=z;return true})}
 // 3: the card it copies slides out from under it and back.
 const peek=c=>nudge(cards.get(c.id),620,90,q=>{const e=smooth(q/.35)*(1-smooth((q-.6)/.4));return[-34*e,0,-6*e]});
-// 7: lands heavy, and everything lying on the table hops, less so further away.
-function heavy(){
-  shake(1.6,190);try{sfxTone(62,.16,'triangle',0,.1)}catch(e){}
-  const held=new Set([...gameState.pile,...gameState.player.hand,...gameState.ai.hand].map(c=>c.id));
-  for(const u of cards.values())if(!held.has(u.id)&&u.to&&!u.mv){const d=Math.hypot(u.to.p.x,u.to.p.z-Z.mid),h=9*Math.max(.25,1-d/420);nudge(u,230,d*.35,q=>[0,h*4*q*(1-q),0])}
+// 7: the cards that are now too high bow for a moment in the hand of the one who has to answer.
+// The other player's hand bows as a whole, so it never tells which cards are in it.
+function bow(who){
+  const w=who==='player'?'ai':'player',zone=getActiveZoneCards(gameState[w]);if(zone.zone==='faceDown')return;
+  const hidden=zone.zone==='hand'&&w==='ai',list=(zone.zone==='hand'&&w==='player'?hand:zone.cards).filter(c=>hidden||!canPlayGroup(gameState,c.rank));
+  const ease=q=>smooth(q/.22)*(1-smooth((q-.66)/.34)),d=w==='player'?1:-1;
+  list.forEach((c,i)=>nudge(cards.get(c.id),900,i*28,q=>{const e=ease(q);return zone.zone==='hand'?[0,(hidden?-11:-34*Math.cos(tilt))*e,hidden?0:34*Math.sin(tilt)*e]:[0,0,13*d*e]}));
+}
+// 2: the light goes out around it, a slow swell passes through every card on the table, and the light returns.
+const bright=new THREE.MeshBasicMaterial({vertexColors:true});let hush=0,hushAt=0;
+function silence(cs){
+  const t0=hushAt=now,own=new Set(cs.map(c=>c.id)),under=new Set(gameState.pile.map(c=>c.id)),dur=1250;
+  fx.push(()=>{const q=(now-t0)/dur,on=hushAt===t0&&q<1;if(hushAt===t0)hush=on?.82*smooth(q/.16)*(1-smooth((q-.55)/.45)):0;look();
+    for(const id of own){const u=cards.get(id);if(u)u.front.material=on?bright:lit}return on});
+  for(const u of cards.values())if(!under.has(u.id)&&u.to&&!u.mv){const d=Math.hypot(u.to.p.x,u.to.p.z-Z.mid);nudge(u,620,120+d*1.7,q=>[0,15*Math.sin(Math.PI*q)**2,0])}
+  try{sfxTone(98,.9,'sine',0,.1);sfxTone(147,.7,'sine',.12,.05)}catch(e){}
+}
+// 8: a brick wall goes up, row by row, in front of the player who is skipped, then sinks away.
+const BRICK=['#a14a38','#b4573f','#8f3f33','#a9503a'];
+function wall(z,rows){
+  const W=23,H=14,N=8,life=1650;
+  for(let r=0;r<rows;r++)for(let i=0;i<N+r%2;i++){
+    const odd=r%2,half=odd&&(i===0||i===N),w=half?W/2:W,x=(i-(N-1)/2)*W-(odd?W/2:0)+(half?(i?-W/4:W/4):0),delay=r*85+i*16,c=BRICK[Math.floor(rnd(i+3,r+5)*4)],out=(rows-1-r)*35;
+    const at=(dy,h,d,g)=>q=>{const t=q*(life-delay),f=clamp(t/110),e=smooth((t-(life-delay-330+out*.6))/220);return[x,(r*H+dy+(1-f*f)*34)*(1-e)-e*6,z,(w-g)*(1-e*.15),h*(1-e*.6),d]};
+    bit(c,life-delay,delay,at(H/2,H-1.6,11,1.6));bit('#d08a6c',life-delay,delay,at(H-1,1,11.4,2.4)); // a lighter top edge
+  }
+  for(let r=0;r<rows;r++)try{sfxTone(150+r*22,.05,'square',r*.085+.1,.045)}catch(e){}
 }
 // What a card does on landing. `who` played it, `war` is the round of the battle it is part of.
 function strike(who,cs,war){
@@ -252,10 +274,9 @@ function strike(who,cs,war){
   if(rank==='3'&&(acts!=='3'||war)){const c=gameState.pile.slice(0,-cs.length).reverse().find(c=>c.rank===acts);if(c){peek(c);later=420}}
   const id=run,then=f=>later?wait(later).then(()=>{if(id===run)f()}):f();
   if(war)then(()=>battle(war));
-  else if(acts==='2')wave('#cbdbfc',{to:92,n:52,high:9,dur:760}),wave('#5b6ee1',{to:70,n:44,high:7,dur:760,delay:130}); // reset: a calm ripple
-  else if(rank==='7')heavy();
-  else if(acts==='8')then(()=>{const z=who==='player'?-68:60,rows=Math.min(3,cs.length); // block: a wall comes up before the player who is skipped
-    for(let w=0;w<rows;w++)for(let i=0;i<21;i++){const m=Math.abs(i-10);bit((i+w)%2?'#5b6ee1':'#37439b',900,m*14+w*60,q=>{const h=(26+w*9)*smooth(q/.18)*(1-smooth((q-.72)/.28));return[(i-10)*8,h/2,z+w*(who==='player'?-6:6),7.4,h,6]})}});
+  else if(acts==='2')then(()=>silence(cs));
+  else if(acts==='7')then(()=>bow(who));
+  else if(acts==='8')then(()=>wall(who==='player'?-70:62,Math.min(6,3+cs.length)));
 }
 
 /* ---------- From the rules to the table ---------- */
@@ -270,7 +291,7 @@ function show(v,opt={}){
   const order=[...m.keys()].filter(id=>{const a=cards.get(id).to,b=m.get(id);return!a||a.p.distanceTo(b.p)>30}).sort((a,b)=>m.get(a).p.y-m.get(b).p.y);
   const rank=new Map(order.map((id,n)=>[id,n])),gap=opt.gap??Math.min(70,500/Math.max(1,order.length));
   for(const[id,p]of m){const u=cards.get(id),n=opt.drop?opt.drop.indexOf(id):-1;
-    end=Math.max(end,n>=0?go(u,p,{drop:true,heavy:gameState.pile.some(c=>c.id===id&&c.rank==='7'),delay:n*130,hit:n===opt.drop.length-1?()=>{thud();if(opt.hit)opt.hit()}:null}):go(u,p,{delay:rank.has(id)?rank.get(id)*gap:0,arc:opt.arc}))}
+    end=Math.max(end,n>=0?go(u,p,{drop:true,delay:n*130,hit:n===opt.drop.length-1?()=>{thud();if(opt.hit)opt.hit()}:null}):go(u,p,{delay:rank.has(id)?rank.get(id)*gap:0,arc:opt.arc}))}
   paint();return wait(end+20);
 }
 function paint(){ // greyed cards in Easy, as in the game
@@ -459,7 +480,7 @@ let tx=0,tz=0,fit={d:1200,ph:1,tz:0},near=0,nearTo=0,shade=true;
 let gloomNow=0,gloomTo=0;function gloom(v){if(v!==gloomTo){gloomTo=v;dirty=true}}
 function look(){
   const e=smooth(near),sway=still?.3:Math.sin(now/5200)*.38,a=sway*(1-e),p=fit.ph*e+.66*(1-e),d=fit.d*(e+(P?.82:.72)*(1-e));
-  const lamp=1-gloomNow;A.intensity=(.3+.34*e)*lamp;L.intensity=(.2+.28*e)*lamp; // the table is dimmer behind the menus
+  const lamp=(1-gloomNow)*(1-hush);A.intensity=(.3+.34*e)*lamp;L.intensity=(.2+.28*e)*lamp; // the table is dimmer behind the menus
   const z=fit.tz*e;C.position.set(Math.sin(a)*Math.cos(p)*d,Math.sin(p)*d,z+Math.cos(a)*Math.cos(p)*d);C.lookAt(0,0,z);
   const left=1-(now-shakeAt)/shakeFor;if(left>0&&!still){const a=shakeBy*left*left;C.position.x+=Math.sin(now*.11)*a;C.position.y+=Math.sin(now*.083+1)*a*.7;C.position.z+=Math.sin(now*.097+2)*a*.6}
   C.updateMatrixWorld(true);
@@ -545,7 +566,7 @@ function decorate(){[...cards.values()].forEach((u,i)=>{if(i<18){facing[i]=facin
 let flipAt=3000;
 async function leave(){
   if(role&&window.DaniszOnline)DaniszOnline.leaveGameChannel();
-  const id=++run;playing=showing=false;role=null;net=null;queue=[];busy=false;drag=null;selected=[];hud.hidden=true;gloom(0);warNow=0;$('end').hidden=true;$('toast').hidden=true;nearTo=0;if(still)near=0;el.tabIndex=-1;el.style.cursor='';
+  const id=++run;playing=showing=false;role=null;net=null;queue=[];busy=false;drag=null;selected=[];hud.hidden=true;gloom(0);hush=hushAt=0;warNow=0;$('end').hidden=true;$('toast').hidden=true;nearTo=0;if(still)near=0;el.tabIndex=-1;el.style.cursor='';
   await loadDeck(null);if(id!==run)return;if(!cards.size)fill(shuffle(buildDeck()));for(const u of cards.values())u.front.material=lit;decorate();
 }
 let before=0,drawn=0,slow=0,seenFrames=0,sharp=Math.min(devicePixelRatio,2);
@@ -580,7 +601,7 @@ async function demo(rank,war=0,who='player'){
   const id=++run;playing=false;showing=true;role=null;hud.hidden=true;nearTo=1;if(still)near=1;if(!faces)await loadDeck(null);if(id!==run)return;
   gameState=createEmptyOnlineState();const all=shuffle(buildDeck());if(!cards.size)fill(all);for(const u of cards.values())u.front.material=lit;
   const take=f=>all.splice(all.findIndex(f),1)[0],card=take(c=>c.rank===rank),low=take(c=>c.rank==='5'),top=war?take(c=>c.rank==='A'):take(c=>c.rank===(rank==='3'?'7':'6')),v=snap();
-  card.effectiveRank=rank==='3'?(war?'A':'7'):rank;v.deck=all;v.pile=[low,top];v[who].hand=[card];warNow=Math.max(0,war-1);
+  card.effectiveRank=rank==='3'?(war?'A':'7'):rank;if(rank==='7'){who='ai';gameState.forceMax=RANK_VALUE['7'];v.player.hand=gameState.player.hand=['4','9','6','J','K'].map(k=>take(c=>c.rank===k))}for(const w of['player','ai'])v[w].faceUp=[0,1,2].map(slot=>Object.assign(all.pop(),{slot}));v.deck=all;v.pile=[low,top];v[who].hand=[card];warNow=Math.max(0,war-1);
   await show(v,{gap:4,arc:20});if(id!==run)return;await wait(250);if(id!==run)return;v[who].hand=[];v.pile=[low,top,card];gameState.pile=v.pile;sounded=false;
   await show(v,{drop:[card.id],gap:0,hit:()=>{if(rank==='10')return;strike(who,[card],war);warNow=war}});if(id!==run)return;
   if(rank==='10'){await wait(120);sfxShuffle(3);await slice(3*PITCH,war);warNow=0;if(id!==run)return;v.discardOut=v.pile;v.pile=[];v.cutBatches=[{angle:80,count:3}];await show(v,{arc:90,gap:28})}

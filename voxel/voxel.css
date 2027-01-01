@@ -124,6 +124,7 @@ table.ranks td:first-child{width:34px;text-align:center}table.ranks :is(td,th):l
 /* The page that plays every effect */
 #screen.low{justify-content:flex-end;padding:0 0 12px;pointer-events:none}#screen.low button{pointer-events:auto}
 .effects div{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:8px}.effects .vx{font-size:16px;min-width:56px;min-height:48px;padding:0 18px 8px}
+@media(orientation:portrait){.effects div:first-child{position:fixed;top:56px;left:72px;right:8px}.effects .vx{font-size:8px;min-width:96px;min-height:40px;padding:0 2px 8px;letter-spacing:0}.effects div+div .vx{font-size:16px;min-width:52px}}
 @media(orientation:landscape){.effects div{position:fixed;bottom:12px;left:12px;flex-direction:column}.effects div+div{left:auto;right:12px}}
 /* Room for the account hint above the name of the game on an upright phone */
 @media(max-width:600px) and (min-height:481px){#screen:has(#logo){padding-top:150px}}
