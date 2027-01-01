@@ -14,7 +14,7 @@ hud.innerHTML=`<div id="top"><div><p id="status" role="status"></p><p id="log"><
 document.body.appendChild(hud);
 let R;
 try{R=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'})}catch(e){const n=document.createElement('div');n.id='no3d';
-  n.innerHTML=(/^fr/.test(navigator.language)?'<p>Ce navigateur ne peut pas lancer la 3D.</p><a>Jouer à la version classique</a>':'<p>This browser could not start 3D.</p><a>Play the classic version</a>').replace('<a>',`<a href="${window.CLASSIC||'index.html'}">`);document.body.appendChild(n);throw e}
+n.innerHTML=/^fr/.test(navigator.language)?'<p>Ce navigateur ne peut pas lancer la 3D. Essaie un autre navigateur, ou mets celui-ci à jour.</p>':'<p>This browser could not start 3D. Try another browser, or update this one.</p>';document.body.appendChild(n);throw e}
 R.setPixelRatio(Math.min(devicePixelRatio,2));R.setClearColor(0x1b1f3a);R.autoClear=false;
 R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.shadowMap.autoUpdate=false;
 // The size the table is really shown at. Phone browsers can report a wrong window size while they open.
