@@ -1,18 +1,26 @@
-// The voxel table. It shows the state that rules.js keeps, and never decides a rule itself.
-{
+// The voxel table. It shows the state that the rules keep, and never decides a rule itself.
+// It uses the game's own rules, texts and sounds from the page, and DaniszOnline for matches between two people.
+const Table=(()=>{
 const $=id=>document.getElementById(id),still=matchMedia('(prefers-reduced-motion: reduce)').matches;
-document.documentElement.lang=lang;
+const hud=document.createElement('div');hud.id='hud';hud.hidden=true;
+hud.innerHTML=`<div id="top"><div><p id="status" role="status"></p><p id="log"></p><p id="flag" hidden></p></div><span id="turns"></span></div>
+<span class="n" id="nDeck" hidden></span><span class="n" id="nPile" hidden></span><span class="n" id="nCut" hidden></span><span class="n" id="nAi" hidden></span>
+<div id="keys"><button id="take" class="vx blue" type="button" hidden></button><button id="play" class="vx" type="button" hidden></button></div>
+<section id="end" hidden><h1 id="endWord"></h1><p id="endTurns"></p><div><button id="again" class="vx" type="button"></button><button id="leave" class="vx blue" type="button"></button></div></section>
+<div id="toast" role="alert" hidden></div>`;
+document.body.appendChild(hud);
 let R;
-try{R=new THREE.WebGLRenderer({antialias:true})}catch(e){$('wait').textContent='This browser could not start 3D, so the table cannot be shown.';throw e}
-R.setPixelRatio(Math.min(devicePixelRatio,2));R.setClearColor(0x1b1f3a);
-R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
-const el=R.domElement;el.tabIndex=0;el.setAttribute('role','application');
+try{R=new THREE.WebGLRenderer({antialias:true})}catch(e){const n=document.createElement('div');n.id='no3d';
+  n.innerHTML='<p>This browser could not start 3D, so the voxel version cannot be shown.</p><a href="index.html">Play the classic version</a>';document.body.appendChild(n);throw e}
+R.setPixelRatio(Math.min(devicePixelRatio,2));R.setClearColor(0x1b1f3a);R.autoClear=false;
+R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.shadowMap.autoUpdate=false;
+const el=R.domElement;el.setAttribute('role','application');
 el.setAttribute('aria-label','Card table. Left and right arrows choose a card, Enter selects it, P plays, T takes the pile.');
-document.body.appendChild(el);
+$('game-container').appendChild(el);
 const S=new THREE.Scene(),C=new THREE.PerspectiveCamera(30,1,50,5000);
-S.add(new THREE.AmbientLight(0xffffff,.64));
+const A=new THREE.AmbientLight(0xffffff,.64);S.add(A);
 const L=new THREE.DirectionalLight(0xffffff,.48);L.position.set(-200,520,260);L.castShadow=true;
-L.shadow.mapSize.set(2048,2048);Object.assign(L.shadow.camera,{left:-340,right:340,top:330,bottom:-330,near:50,far:1100});L.shadow.bias=-.002;S.add(L);
+L.shadow.mapSize.set(2048,2048);Object.assign(L.shadow.camera,{left:-340,right:340,top:330,bottom:-330,near:50,far:1100});L.shadow.bias=-.001;L.shadow.normalBias=1.6;S.add(L);
 const V3=THREE.Vector3,Q4=THREE.Quaternion,box=new THREE.BoxGeometry(1,1,1),o=new THREE.Object3D(),k=new THREE.Color();
 const rnd=(a,b=0)=>{const n=Math.sin(a*12.9898+b*78.233)*43758.5453;return n-Math.floor(n)};
 const clamp=v=>Math.min(1,Math.max(0,v)),smooth=v=>{v=clamp(v);return v*v*(3-2*v)};
@@ -44,26 +52,40 @@ function setTable(portrait){
 }
 
 /* ---------- The cards: pixels become voxels, with the ink standing above the paper ---------- */
-const PAPER=.9,INK=2.4,blue=new THREE.Color(0x5b6ee1),light=new THREE.Color(0xcbdbfc);
+const PAPER=.9,INK=2.4,tones=new Map(),tone=c=>{if(!tones.has(c))tones.set(c,new THREE.Color(c));return tones.get(c)};
+// Reads a card drawing. The most common colour is the paper, everything that differs from it is ink and stands higher.
+function pixels(img){
+  const cv=document.createElement('canvas');cv.width=80;cv.height=110;const g=cv.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(img,0,0,80,110);
+  const d=g.getImageData(0,0,80,110).data,c=new Int32Array(8800).fill(-1),ink=new Uint8Array(8800),count=new Map(),soft=v=>Math.min(255,Math.round(v/20)*20);
+  const felt=[46,73,40],near=(a,b)=>Math.abs((a>>16)-(b>>16))+Math.abs((a>>8&255)-(b>>8&255))+Math.abs((a&255)-(b&255));
+  for(let i=0;i<8800;i++){const a=d[i*4+3]/255;if(a<.12)continue;
+    const q=[0,1,2].map(n=>d[i*4+n]*a+felt[n]*(1-a)),v=a<.98?q.map(soft):q.map(Math.round);c[i]=v[0]<<16|v[1]<<8|v[2];if(a>=.98)count.set(c[i],(count.get(c[i])||0)+1)}
+  const all=[...count].sort((a,b)=>b[1]-a[1]),paper=all.length?all[0][0]:-1;
+  // a drawing with hundreds of nearly equal colours is brought back to its main ones, so that voxels can share faces
+  const main=all.slice(0,24).map(q=>q[0]),snapTo=new Map();
+  if(all.length>40)for(const[v]of all)snapTo.set(v,main.reduce((a,b)=>near(v,b)<near(v,a)?b:a));
+  for(let i=0;i<8800;i++){if(c[i]<0)continue;const solid=d[i*4+3]>=250;if(solid&&snapTo.size)c[i]=snapTo.get(c[i]);ink[i]=solid&&near(c[i],paper)>110?1:0}
+  return{c,ink,paper:paper<0?0xcbdbfc:paper};
+}
 // Neighbouring voxels of one height and colour share a face, so 52 cards stay light enough for a phone.
-function faceGeo(rows,inkChar){
-  const pos=[],nor=[],col=[],idx=[],at=(x,y)=>x<0||y<0||x>79||y>109?'0':rows[y][x],hi=c=>c==='0'?0:c===inkChar?INK:PAPER;
+function faceGeo({c:C0,ink,paper}){
+  const pos=[],nor=[],col=[],idx=[],at=(x,y)=>x<0||y<0||x>79||y>109||C0[y*80+x]<0?-1:C0[y*80+x]*2+ink[y*80+x],hi=c=>c<0?0:c&1?INK:PAPER;
   const quad=(a,b,c,d,n,co)=>{const i=pos.length/3;pos.push(...a,...b,...c,...d);for(let q=0;q<4;q++){nor.push(...n);col.push(co.r,co.g,co.b)}idx.push(i,i+1,i+2,i,i+2,i+3)};
-  const X=x=>x-40,Y=y=>55-y,tone=c=>c==='2'?blue:light,used=new Uint8Array(8800);
+  const X=x=>x-40,Y=y=>55-y,paint=c=>tone(c>>1),used=new Uint8Array(8800);
   for(let y=0;y<110;y++)for(let x=0;x<80;x++){
-    const c=at(x,y);if(c==='0'||used[y*80+x])continue;
+    const c=at(x,y);if(c<0||used[y*80+x])continue;
     let w=1,h=1;while(x+w<80&&at(x+w,y)===c&&!used[y*80+x+w])w++;
     grow:while(y+h<110){for(let q=0;q<w;q++)if(at(x+q,y+h)!==c||used[(y+h)*80+x+q])break grow;h++}
     for(let a=0;a<h;a++)for(let b=0;b<w;b++)used[(y+a)*80+x+b]=1;
-    const z=hi(c);quad([X(x),Y(y+h),z],[X(x+w),Y(y+h),z],[X(x+w),Y(y),z],[X(x),Y(y),z],[0,0,1],tone(c));
+    const z=hi(c);quad([X(x),Y(y+h),z],[X(x+w),Y(y+h),z],[X(x+w),Y(y),z],[X(x),Y(y),z],[0,0,1],paint(c));
   }
   // side walls wherever a voxel stands higher than its neighbour
   for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]])for(let a=0;a<(dx?80:110);a++){
     let run=null;const n=dx?110:80;
     for(let b=0;b<=n;b++){
-      const x=dx?a:b,y=dx?b:a,c=b<n?at(x,y):'0',z1=hi(c),z0=b<n?hi(at(x+dx,y+dy)):0,on=z1>z0;
+      const x=dx?a:b,y=dx?b:a,c=b<n?at(x,y):-1,z1=hi(c),z0=b<n?hi(at(x+dx,y+dy)):0,on=z1>z0;
       if(run&&(!on||run.c!==c||run.z0!==z0)){
-        const{s,c:rc,z0:lo,z1:up}=run,co=tone(rc);
+        const{s,c:rc,z0:lo,z1:up}=run,co=paint(rc);
         if(dx){const px=X(a+(dx>0?1:0)),t=Y(s),u=Y(b);dx>0?quad([px,u,lo],[px,t,lo],[px,t,up],[px,u,up],[1,0,0],co):quad([px,t,lo],[px,u,lo],[px,u,up],[px,t,up],[-1,0,0],co)}
         else{const py=Y(a+(dy>0?1:0)),l=X(s),r=X(b);dy>0?quad([l,py,lo],[r,py,lo],[r,py,up],[l,py,up],[0,-1,0],co):quad([r,py,lo],[l,py,lo],[l,py,up],[r,py,up],[0,1,0],co)}
         run=null;
@@ -73,26 +95,36 @@ function faceGeo(rows,inkChar){
   }
   const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
-  g.setIndex(idx);return g;
+  g.setIndex(idx);g.userData.paper=paper??0xcbdbfc;return g;
 }
-const geos={},geo=r=>geos[r]||(geos[r]=faceGeo(FACES[r],r==='back'?'1':'2'));
+const geos=new Map(),getGeo=path=>{if(!geos.has(path))geos.set(path,new Promise(ok=>{const im=new Image();
+  im.onload=()=>ok(faceGeo(pixels(im)));im.onerror=()=>{geos.delete(path);ok(path.includes('/decks/')?getGeo('assets/cards/'+path.split('/').pop()):faceGeo({c:new Int32Array(8800).fill(0xcbdbfc),ink:new Uint8Array(8800)}))};im.src=path}));return geos.get(path)};
+// The same files as in the game: one drawing per rank, or one per rank and suit for decks from the shop.
+let faces=null,deckNow;
+async function loadDeck(id){
+  if(id&&!getCardDeck(id))id=null;if(faces&&deckNow===id)return;
+  const out={},dir=id?`assets/cards/decks/${id}/`:'assets/cards/',jobs=[getGeo(dir+'back.png').then(g=>out.back=g)];
+  for(const r of RANKS)for(const s of SUITS)jobs.push(getGeo(dir+(id?SUIT_LETTER[s]+'/':'')+RANK_TO_FILE[r]).then(g=>out[r+s]=g));
+  await Promise.all(jobs);faces=out;deckNow=id;slab.forEach((m,i)=>m.color.set(out['5'+SUITS[0]].userData.paper).multiplyScalar(i?.87:1));
+}
 const lit=new THREE.MeshLambertMaterial({vertexColors:true}),dim=new THREE.MeshLambertMaterial({vertexColors:true,color:0x8088a0});
-const ghost=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false}),slab=[0xcbdbfc,0xb4c6ee].map(c=>new THREE.MeshLambertMaterial({color:c}));
+const slab=[0xcbdbfc,0xb4c6ee].map(c=>new THREE.MeshLambertMaterial({color:c}));
 const cards=new Map();
 function makeCard(c,i){
-  const g=new THREE.Group(),front=new THREE.Mesh(geo(c.rank),lit),back=new THREE.Mesh(geo('back'),lit),body=new THREE.Mesh(box,ghost);
-  back.rotation.y=Math.PI;body.scale.set(78,108,1.7);body.castShadow=true;front.receiveShadow=back.receiveShadow=body.receiveShadow=true;
+  const g=new THREE.Group(),front=new THREE.Mesh(faces[c.rank+c.suit],lit),back=new THREE.Mesh(faces.back,lit),body=new THREE.Mesh(box,slab[i%2]);
+  back.rotation.y=Math.PI;body.scale.set(76,106,.5);body.castShadow=true;front.receiveShadow=back.receiveShadow=body.receiveShadow=true;
   g.add(front,back,body);S.add(g);
   const u={id:c.id,g,front,back,body,tint:slab[i%2],s:1,to:null,mv:null,full:true};body.userData.u=u;cards.set(c.id,u);return u;
 }
-// A buried card is drawn as a plain slab; only cards you can see get their voxels.
-function detail(u,full){u.full=full;u.front.visible=u.back.visible=full;u.body.material=full?ghost:u.tint;u.body.scale.set(full?78:80,full?108:109,full?1.7:2.1)}
+// A buried card is drawn as a plain slab; only cards you can see get their voxels. The thin slab stays behind them and closes the hairline gaps between voxels.
+function detail(u,full){u.full=full;u.front.visible=u.back.visible=full;u.body.scale.set(full?76:80,full?106:109,full?.5:2.1)}
 
 /* ---------- Poses ---------- */
 const qx=new Q4(),qy=new Q4(),qz=new Q4(),AX=new V3(1,0,0),AY=new V3(0,1,0),AZ=new V3(0,0,1);
 const turn=(x,z,flip)=>new Q4().copy(qx.setFromAxisAngle(AX,x)).multiply(qz.setFromAxisAngle(AZ,z)).multiply(qy.setFromAxisAngle(AY,flip?Math.PI:0));
 const lie=(x,y,z,a,up,full=true,s=1)=>({p:new V3(x,y+2.6*s,z),q:turn(-Math.PI/2,a,!up),s,full});
 const PITCH=2.2;let tilt=1;
+const mode=()=>role?'normal':difficulty; // a match between two people has no difficulty
 function poses(v){
   const m=new Map(),put=(c,p)=>m.set(c.id,p);
   v.deck.forEach((c,i)=>put(c,lie(DX+(rnd(i,3)-.5)*2.4,i*PITCH,Z.mid+(rnd(i,7)-.5)*2.4,0,false,i>v.deck.length-2)));
@@ -106,7 +138,7 @@ function poses(v){
     st.faceDown.forEach(c=>{const covered=st.faceUp.some(f=>f.slot===c.slot);put(c,lie((c.slot-1)*SX-(covered?4:0),0,z-(covered?3:0),0,show&&!covered,true,LAID))});
     st.faceUp.forEach(c=>{const sel=w==='player'&&isSel(c);put(c,lie((c.slot-1)*SX+3,PITCH*LAID+(sel?16:0),z+3-(sel?6:0),0,true,true,LAID))});
   }
-  const mine=difficulty==='easy'?sortHandDisplay(v.player.hand):v.player.hand;hand=mine;
+  const mine=mode()==='easy'?sortHandDisplay(v.player.hand):v.player.hand;hand=mine;
   const per=P?11:20,N=mine.length,rows=Math.max(1,Math.ceil(N/per)),max=2*HX-(P?124:150),up=new V3(0,Math.cos(tilt),-Math.sin(tilt)),out=new V3(0,Math.sin(tilt),Math.cos(tilt));
   mine.forEach((c,i)=>{const r=Math.floor(i/per),len=Math.min(per,N-r*per),q=i-r*per,sp=Math.min(P?84:88,len>1?max/(len-1):0);
     // cards overlap towards the right, and a second row stands behind the first
@@ -142,17 +174,19 @@ function move(u){
   if(m.hit&&q>=.78){m.hit();m.hit=null}
   if(q>=1){u.mv=null;u.g.position.copy(u.to.p);u.g.quaternion.copy(u.to.q);detail(u,u.to.full)}
 }
-const puffs=[];for(let i=0;i<30;i++){const a=i/30*Math.PI*2+rnd(i,1)*.15;puffs.push({x:Math.max(-40,Math.min(40,Math.cos(a)*60)),z:Math.max(-55,Math.min(55,Math.sin(a)*78)),vx:Math.cos(a)*(30+rnd(i,2)*50),vz:Math.sin(a)*(30+rnd(i,3)*50),vy:50+rnd(i,4)*60,s:1.8+rnd(i,5)*2,c:i%4?'#4b7a41':'#d9a066'})}
+let sounded=false;const puffs=[];for(let i=0;i<30;i++){const a=i/30*Math.PI*2+rnd(i,1)*.15;puffs.push({x:Math.max(-40,Math.min(40,Math.cos(a)*60)),z:Math.max(-55,Math.min(55,Math.sin(a)*78)),vx:Math.cos(a)*(30+rnd(i,2)*50),vz:Math.sin(a)*(30+rnd(i,3)*50),vy:50+rnd(i,4)*60,s:1.8+rnd(i,5)*2,c:i%4?'#4b7a41':'#d9a066'})}
 const puff=build(puffs.map(v=>({x:0,y:0,z:0,w:1,h:1,d:1,c:v.c})),true);puff.frustumCulled=false;puff.visible=false;S.add(puff);
-function thud(){if(still)return;const t0=now;fx.length=0;fx.push(()=>{const t=(now-t0)/1000;puff.visible=t<.6;
+function thud(){if(!sounded){sounded=true;sfxCardPlace()}if(still)return;const t0=now;fx.length=0;fx.push(()=>{const t=(now-t0)/1000;puff.visible=t<.6;
   if(puff.visible){puffs.forEach((v,i)=>{const e=v.s*(1-t/.6);o.position.set(v.x+v.vx*t,Math.max(1,1+v.vy*t-150*t*t),Z.mid+v.z+v.vz*t);o.scale.set(e,e,e);o.updateMatrix();puff.setMatrixAt(i,o.matrix)});puff.instanceMatrix.needsUpdate=true}return t<.6})}
 const blade=new THREE.Mesh(box,new THREE.MeshBasicMaterial({color:0xffffff}));blade.visible=false;blade.rotation.y=.5;S.add(blade);
 function slice(y){if(still)return wait(200);const t0=now;fx.push(()=>{const q=(now-t0)/260;blade.visible=q<1;const w=150*Math.sin(Math.PI*clamp(q));blade.scale.set(w,2.5,5);blade.position.set((q-.5)*170,y+14-q*12,Z.mid+(.5-q)*90);return q<1});return wait(280)}
 
 /* ---------- From the rules to the table ---------- */
-let gs,hand=[],selected=[],groupId=null,choosing=false,busy=false,cur=0,keys=false,seen=null,run=0;
+let role=null,net=null,playing=false,sending=0,optimistic=null,queue=[],nextMove=null;
+let hand=[],groupId=null,choosing=false,busy=false,cur=0,keys=false,seen=null,run=0;
+const has=(a,c)=>a.some(q=>q.id===c.id);
 const isSel=c=>selected.some(s=>s.id===c.id);
-const snap=()=>({deck:[...gs.deck],pile:[...gs.pile],discardOut:[...gs.discardOut],cutBatches:[...gs.cutBatches],winner:gs.winner,player:copy(gs.player),ai:copy(gs.ai)});
+const snap=()=>({deck:[...gameState.deck],pile:[...gameState.pile],discardOut:[...gameState.discardOut],cutBatches:[...gameState.cutBatches],winner:gameState.winner,player:copy(gameState.player),ai:copy(gameState.ai)});
 const copy=p=>({hand:[...p.hand],faceUp:[...p.faceUp],faceDown:[...p.faceDown]});
 function show(v,opt={}){
   seen=v;const m=poses(v);let end=0,i=0;
@@ -163,70 +197,117 @@ function show(v,opt={}){
   paint();return wait(end+20);
 }
 function paint(){ // greyed cards in Easy, as in the game
-  const on=myTurn()&&getActiveZoneCards(gs.player).zone==='hand';
-  for(const c of gs.player.hand)cards.get(c.id).front.material=difficulty==='easy'&&on&&!canPlayGroup(gs,c.rank)?dim:lit;
-  for(const z of[gs.pile,gs.discardOut,gs.ai.hand,gs.player.faceUp])for(const c of z)cards.get(c.id).front.material=lit;
+  const on=myTurn()&&getActiveZoneCards(gameState.player).zone==='hand';
+  for(const c of gameState.player.hand)cards.get(c.id).front.material=mode()==='easy'&&on&&!canPlayGroup(gameState,c.rank)?dim:lit;
+  for(const z of[gameState.pile,gameState.discardOut,gameState.ai.hand,gameState.player.faceUp])for(const c of z)cards.get(c.id).front.material=lit;
   dirty=true;
 }
-const myTurn=()=>gs&&gs.turn==='player'&&!gs.winner&&!busy;
-let note='',noteUntil=0;
-function toast(key){note=t(key);noteUntil=now+2200;ui();wait(2250).then(ui)}
+const myTurn=()=>playing&&gameState.turn==='player'&&!gameState.winner&&!busy&&!sending&&game.input.enabled;
+let note='',noteUntil=0,toastAt=0;
+function showToast(msg,opt={}){const e=$('toast'),at=toastAt=now+(opt.duration||1600);e.textContent=msg;e.className=opt.borderColor===0x5fdc7a?'good':'';e.hidden=false;wait(at-now).then(()=>{if(toastAt===at)e.hidden=true})}
+const toast=key=>showToast(t(key));
 function ui(){
-  const zone=getActiveZoneCards(gs.player),pile=gs.pile.length,set=(id,show,txt)=>{$(id).hidden=!show;if(txt!==undefined)$(id).textContent=txt};
-  $('status').textContent=gs.winner?t(gs.winner==='player'?'statusWin':'statusLose'):gs.turn==='ai'?t('statusAITurn'):choosing?t('statusChooseFaceUp'):t('turnYou');
-  const tip=selected.length&&I18N[lang]['tutorialBubble'+selected[0].rank],l=gs.log[gs.log.length-1];
-  $('log').textContent=now<noteUntil?note:tip?selected[0].rank+': '+t('tutorialBubble'+selected[0].rank):l?t(l.key,l.params):'';
-  const war=gs.war&&!gs.winner;$('flag').className=war?'war':'';
-  set('flag',!gs.winner&&(war||gs.forceMax!==null),war?t('battle',{n:gs.war.round||1,turn:t(gs.turn==='player'?'turnYou':'turnAI')}):t('forceConstraint'));
-  const mine=myTurn(),stuck=!choosing&&pile>0&&((zone.zone==='hand'||zone.zone==='faceUp')&&!zone.cards.some(c=>canPlayGroup(gs,c.rank)));
+  if(!playing)return;
+  const zone=getActiveZoneCards(gameState.player),pile=gameState.pile.length,empty=!gameState.turn,set=(id,show,txt)=>{$(id).hidden=!show;if(txt!==undefined)$(id).textContent=txt};
+  $('status').textContent=empty?t('onlineWaitingTitle'):gameState.winner?t(gameState.winner==='player'?'statusWin':'statusLose'):gameState.turn==='ai'?t('statusAITurn'):choosing?t('statusChooseFaceUp'):t('turnYou');
+  const tip=selected.length&&I18N[lang]['tutorialBubble'+selected[0].rank],lines=now<noteUntil?[[note]]:tip?[[selected[0].rank+': '+t('tutorialBubble'+selected[0].rank)]]
+    :gameState.log.slice(-2).map(l=>[t(l.key,l.params),/^logBonus(8|Replay)/.test(l.key)]);
+  $('log').replaceChildren(...lines.map(([x,hot])=>{const e=document.createElement('span');e.textContent=x;if(hot)e.className='hot';return e}));
+  set('turns',!empty,gameState.turnCount);
+  const war=gameState.war&&!gameState.winner;$('flag').className=war?'war':'';
+  set('flag',!gameState.winner&&(war||gameState.forceMax!==null),war?t('battle',{n:gameState.war.round||1,turn:t(gameState.turn==='player'?'turnYou':'turnAI')}):t('forceConstraint'));
+  const mine=myTurn(),stuck=!choosing&&pile>0&&((zone.zone==='hand'||zone.zone==='faceUp')&&!zone.cards.some(c=>canPlayGroup(gameState,c.rank)));
   const wasPlay=document.activeElement===$('play')||document.activeElement===$('take');
-  set('play',!gs.winner&&!choosing&&zone.zone!=='faceDown',t('btnPlay'));$('play').disabled=!mine||!selected.length;
-  const canTake=(pile>0||choosing)&&(difficulty!=='nightmare'||stuck||choosing);
-  set('take',!gs.winner,t(choosing?'btnCancel':'btnTake'));$('take').disabled=!mine||!canTake;$('take').classList.toggle('pulse',mine&&stuck);
+  set('play',!empty&&!gameState.winner&&!choosing&&zone.zone!=='faceDown',t('btnPlay'));$('play').disabled=!mine||!selected.length;
+  const canTake=(pile>0||choosing)&&(mode()!=='nightmare'||stuck||choosing);
+  set('take',!empty&&!gameState.winner,t(choosing?'btnCancel':'btnTake'));$('take').disabled=!mine||!canTake;$('take').classList.toggle('pulse',mine&&stuck);
   if(wasPlay&&document.activeElement===document.body)el.focus();
-  set('end',!!gs.winner&&!busy);$('endWord').textContent=t(gs.winner==='player'?'victory':'defeat');$('endTurns').textContent=t('turnsSubtitle',{n:gs.turnCount});$('again').textContent=t('btnReplay');
+  const over=!!gameState.winner&&!busy;hud.classList.toggle('over',over);set('end',over);$('endWord').textContent=t(gameState.winner==='player'?'victory':'defeat');$('endTurns').textContent=t('turnsSubtitle',{n:gameState.turnCount});
+  $('again').textContent=t('btnReplay');$('leave').textContent=t('btnBackToMode');
   counts();
 }
 const pin=new V3();
 function counts(){
-  const v=seen||gs,hide=difficulty==='nightmare',n=(id,val,x,y,z)=>{const e=$(id);e.hidden=val===null||!!gs.winner;if(e.hidden)return;e.textContent=val;pin.set(x,y,z).project(C);
+  if(!playing)return;const v=seen||gameState,hide=mode()==='nightmare',n=(id,val,x,y,z)=>{const e=$(id);e.hidden=val===null||!!gameState.winner||!gameState.turn;if(e.hidden)return;e.textContent=val;pin.set(x,y,z).project(C);
     e.style.transform=`translate(${((pin.x+1)/2*innerWidth).toFixed(1)}px,${((1-pin.y)/2*innerHeight).toFixed(1)}px) translate(-50%,-50%)`};
   n('nDeck',v.deck.length||null,DX,v.deck.length*PITCH+4,Z.mid+62);n('nPile',hide||!v.pile.length?null:v.pile.length,0,v.pile.length*PITCH+4,Z.mid+62);
   n('nCut',v.discardOut.length?t('cutCount',{n:v.discardOut.length}):null,-DX,v.discardOut.length*PITCH*.8+4,Z.mid+62);
-  n('nAi',hide||!v.ai.hand.length?null:v.ai.hand.length,0,34,-HZ+2);
+  const who=role&&net.name;let name=v.ai.hand.length&&!hide?String(v.ai.hand.length):null;
+  if(who){const b=getBanner(net.banner);name=who+(name?` (${name})`:'');if(b)name=`${b.left} ${name} ${b.right}`;const e=$('nAi'),c=net.ranked&&net.elo!=null?eloTier(net.elo).color:'#fff';
+    e.style.color=c;e.style.background=b?bannerBg(b.color):'';e.style.webkitTextStroke=b&&isColorTooClose(c,b.color)?'.5px '+darkenColor(b.color):''}
+  else $('nAi').removeAttribute('style');
+  n('nAi',name,0,34,-HZ+2);
 }
-async function act(who,fn){
-  const id=run;busy=true;const before=snap(),res=fn();
-  if(!res||!res.ok){busy=false;return false}
-  selected=[];groupId=null;choosing=false;$('play').disabled=$('take').disabled=true;
+// Shows one resolved move. `landed` holds cards that already flew to the pile before the other side confirmed them.
+async function animate(who,res,before,id,landed){
+  selected=[];groupId=null;choosing=false;$('play').disabled=$('take').disabled=true;sounded=false;
   if(res.tookPile){
     if(res.fromZone==='faceDown'&&res.card){ // turn the blind card over and leave time to read it
       const z=who==='player'?Z.me:Z.ai;go(cards.get(res.card.id),lie((res.card.slot-1)*SX,40,z,0,true),{force:true});
-      await wait(1100);if(id!==run)return true}
-    await show(snap(),{arc:60});
+      await wait(1100);if(id!==run)return}
+    sfxShuffle(res.takenCount);await show(snap(),{arc:60});
   }else{
-    const cs=res.cards||[res.card],ids=cs.map(c=>c.id),out=a=>a.filter(c=>!ids.includes(c.id));
-    for(const w of['player','ai'])for(const z of['hand','faceUp','faceDown'])before[w][z]=out(before[w][z]);
-    before.pile.push(...cs);before.winner=null;
-    await show(before,{drop:ids,gap:0});if(id!==run)return true;
-    if(res.replay){await wait(still?250:120);await slice(before.pile.length*PITCH);if(id!==run)return true;await show(snap(),{arc:90,gap:28})}
+    const cs=res.cards||[res.card],ids=cs.map(c=>c.id);lay(before,cs);
+    if(!landed)await show(before,{drop:ids,gap:0});if(id!==run)return;
+    if(res.replay){await wait(still?250:120);sfxShuffle(cs.length);await slice(before.pile.length*PITCH);if(id!==run)return;await show(snap(),{arc:90,gap:28})}
     else await show(snap());
   }
-  if(id!==run)return true;
-  busy=false;cur=Math.min(cur,Math.max(0,hand.length-1));show(snap());ui();
-  if(gs.turn==='ai'&&!gs.winner)wait(500).then(()=>{if(id===run)act('ai',()=>aiTakeTurn(gs))});
+}
+function lay(v,cs){const out=a=>a.filter(c=>!has(cs,c));for(const w of['player','ai'])for(const z of['hand','faceUp','faceDown'])v[w][z]=out(v[w][z]);v.pile=[...out(v.pile),...cs];v.winner=null}
+async function act(who,fn){
+  const id=run;busy=true;const before=snap(),top=pileTop(gameState),pile=[...gameState.pile],res=fn();
+  if(!res||!res.ok){busy=false;return false}
+  if(role==='host')send({who,res,pileTopBefore:top,pileSnapshotBefore:pile});
+  await animate(who,res,before,id);if(id===run)settle(id);
   return true;
+}
+// After every move: show the result, then take whatever arrived meanwhile, or let the computer play.
+function settle(id){
+  busy=false;cur=Math.min(cur,Math.max(0,hand.length-1));show(snap());
+  if(gameState.winner)maybeReportMatchResult(api,role,net&&net.lobbyId,net&&net.ranked);
+  ui();
+  if(role==='guest'){if(queue.length)apply(queue.shift());return}
+  if(role==='host'){const m=nextMove;nextMove=null;if(m)remote(m);return}
+  if(gameState.turn==='ai'&&!gameState.winner)wait(500).then(()=>{if(id===run)act('ai',()=>aiTakeTurn(gameState))});
+}
+
+/* ---------- Two people: the host keeps the rules, the guest sends moves and shows what comes back ---------- */
+function send(ctx){DaniszOnline.sendState(Object.assign({newState:gameState,who:null,res:null,pileTopBefore:null,pileSnapshotBefore:null},ctx))}
+function remote(m){ // host: a move from the guest
+  if(m.kind==='rematchRequest'){if(gameState.winner)restart();return}
+  if(gameState.winner)return;if(busy){nextMove=m;return}if(gameState.turn!=='ai')return;
+  act('ai',()=>networkResolveMove(gameState,m)).then(ok=>{if(!ok)send(null)}); // refused: send the real state, so the guest gets the card back
+}
+async function offer(m,cs){ // guest: send a move, and let the card fly at once instead of waiting for the answer
+  const id=run,mark=sending=now+1;DaniszOnline.sendMove(m);selected=[];groupId=null;choosing=false;
+  wait(4000).then(()=>{if(id!==run||sending!==mark)return;sending=0;optimistic=null;if(!busy){show(snap());ui()}});
+  if(!cs){ui();return}
+  optimistic=cs.map(c=>c.id).join();busy=true;sounded=false;const v=snap();lay(v,cs);ui();
+  await show(v,{drop:cs.map(c=>c.id),gap:0});if(id!==run)return;busy=false;
+  if(queue.length)apply(queue.shift());
+}
+async function apply(p){ // guest: the official state
+  if(busy){queue.push(p);return}
+  const id=run,before=snap(),order=new Map(gameState.player.hand.map((c,i)=>[c.id,i])),landed=optimistic,over=!!gameState.winner;
+  sending=0;optimistic=null;gameState=swapStatePerspective(p.newState);
+  if(!net.started||!p.res){
+    const fresh=!net.started||over;net.started=true;if(fresh)return deal(id);
+    show(snap());ui();return;
+  }
+  const at=c=>order.has(c.id)?order.get(c.id):999;gameState.player.hand=gameState.player.hand.map((c,i)=>[c,i]).sort((a,b)=>at(a[0])-at(b[0])||a[1]-b[1]).map(q=>q[0]);
+  busy=true;const r=p.res,ids=(r.cards||(r.card?[r.card]:[])).map(c=>c.id).join();
+  await animate(swapWho(p.who),r,before,id,!r.tookPile&&landed===ids);if(id===run)settle(id);
 }
 
 /* ---------- Playing, with the same clicks as the game ---------- */
 function pick(c){
   if(!myTurn())return;
-  const zone=getActiveZoneCards(gs.player);
-  if(gs.player.faceDown.some(f=>f.id===c.id)){if(zone.zone==='faceDown')act('player',()=>tryFaceDownCard(gs,'player',c));return}
-  if(choosing){if(gs.player.faceUp.some(f=>f.id===c.id)){choosing=false;act('player',()=>forceTakePile(gs,'player',c))}return}
-  const extra=combinableFaceUp(gs,gs.player,c.rank);
+  const zone=getActiveZoneCards(gameState.player);
+  if(gameState.player.faceDown.some(f=>f.id===c.id)){if(zone.zone==='faceDown')role==='guest'?offer({kind:'faceDown',cardId:c.id}):act('player',()=>tryFaceDownCard(gameState,'player',c));return}
+  if(choosing){if(gameState.player.faceUp.some(f=>f.id===c.id)){choosing=false;role==='guest'?offer({kind:'takeFaceUp',cardId:c.id}):act('player',()=>forceTakePile(gameState,'player',c))}return}
+  const extra=combinableFaceUp(gameState,gameState.player,c.rank);
   if(![...zone.cards,...extra].some(x=>x.id===c.id))return;
-  if(difficulty==='easy'&&zone.zone==='hand'&&!isSel(c)&&!canPlayGroup(gs,c.rank))return;
+  if(mode()==='easy'&&zone.zone==='hand'&&!isSel(c)&&!canPlayGroup(gameState,c.rank))return;
   if(isSpecial(c.rank)){
     if(isSel(c))selected=selected.filter(x=>x.id!==c.id);else{if(selected.length&&selected[0].rank!==c.rank)selected=[];selected.push(c)}groupId=null;
   }else if(groupId===c.id&&isSel(c)){if(selected.length>1)selected=[c];else{selected=[];groupId=null}}
@@ -236,62 +317,71 @@ function pick(c){
 function play(){
   if(!myTurn()||!selected.length)return;
   if(choosing)return toast('toastPendingChoice');
-  const cs=[...selected];act('player',()=>playGroup(gs,'player',cs)).then(ok=>{if(!ok){selected=[];groupId=null;show(snap());toast('toastInvalidPlay')}});
+  const cs=[...selected],no=()=>{selected=[];groupId=null;show(snap());toast('toastInvalidPlay');ui()};
+  if(role==='guest'){if(!cs.every(c=>c.rank===cs[0].rank)||!canPlayGroup(gameState,cs[0].rank))return no();offer({kind:'play',cardIds:cs.map(c=>c.id)},cs);return}
+  act('player',()=>playGroup(gameState,'player',cs)).then(ok=>{if(!ok)no()});
 }
 function take(){
   if(!myTurn())return;
   if(choosing){choosing=false;ui();return}
-  if(!gs.pile.length)return;
-  const zone=getActiveZoneCards(gs.player);
-  if(difficulty==='nightmare'&&(zone.zone==='hand'||zone.zone==='faceUp')&&zone.cards.some(c=>canPlayGroup(gs,c.rank)))return toast('toastMustPlay');
+  if(!gameState.pile.length)return;
+  const zone=getActiveZoneCards(gameState.player);
+  if(mode()==='nightmare'&&(zone.zone==='hand'||zone.zone==='faceUp')&&zone.cards.some(c=>canPlayGroup(gameState,c.rank)))return toast('toastMustPlay');
   if(zone.zone==='faceUp'){choosing=true;selected=[];show(snap());ui();return}
-  act('player',()=>forceTakePile(gs,'player'));
+  role==='guest'?offer({kind:'take'}):act('player',()=>forceTakePile(gameState,'player'));
 }
-$('play').onclick=play;$('take').onclick=take;
+$('play').onclick=()=>{sfxClick();play()};$('take').onclick=()=>{sfxClick();take()};
 const ray=new THREE.Raycaster(),pt=new THREE.Vector2();
 function aim(e){pt.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);ray.setFromCamera(pt,C)}
-function under(e){aim(e);const list=[...gs.player.hand,...gs.player.faceUp,...gs.player.faceDown,...gs.pile.slice(-1)].map(c=>cards.get(c.id).body);
-  const h=ray.intersectObjects(list)[0];if(!h)return null;const id=h.object.userData.u.id;return[...gs.player.hand,...gs.player.faceUp,...gs.player.faceDown,...gs.pile].find(c=>c.id===id)}
+function under(e){aim(e);const list=[...gameState.player.hand,...gameState.player.faceUp,...gameState.player.faceDown,...gameState.pile.slice(-1)].map(c=>cards.get(c.id).body);
+  const h=ray.intersectObjects(list)[0];if(!h)return null;const id=h.object.userData.u.id;return[...gameState.player.hand,...gameState.player.faceUp,...gameState.player.faceDown,...gameState.pile].find(c=>c.id===id)}
 let drag=null;const plane=new THREE.Plane(),spot=new V3();
-el.onpointerdown=e=>{if(!gs||drag)return;keys=false;const c=under(e);drag={id:e.pointerId,c,x:e.clientX,y:e.clientY,on:false};el.setPointerCapture(e.pointerId)};
+el.onpointerdown=e=>{if(!playing||drag)return;keys=false;const c=under(e);drag={id:e.pointerId,c,x:e.clientX,y:e.clientY,on:false};el.setPointerCapture(e.pointerId)};
 el.onpointermove=e=>{
-  if(!drag){if(e.pointerType==='mouse'&&gs){const c=under(e);el.style.cursor=c&&!busy?'pointer':''}return}
+  if(!drag){if(e.pointerType==='mouse'&&playing){const c=under(e);el.style.cursor=c&&!busy?'pointer':''}return}
   if(e.pointerId!==drag.id||!drag.c)return;
-  if(!drag.on){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<9||busy||choosing||gs.winner)return;
-    const inHand=gs.player.hand.includes(drag.c),up=myTurn()&&getActiveZoneCards(gs.player).zone==='faceUp'&&gs.player.faceUp.includes(drag.c);if(!inHand&&!up)return;
+  if(!drag.on){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<9||busy||choosing||gameState.winner)return;
+    const inHand=has(gameState.player.hand,drag.c),up=myTurn()&&getActiveZoneCards(gameState.player).zone==='faceUp'&&has(gameState.player.faceUp,drag.c);if(!inHand&&!up)return;
     drag.on=true;drag.cs=isSel(drag.c)?[...selected]:[drag.c];
     plane.setFromNormalAndCoplanarPoint(C.getWorldDirection(new V3()).negate(),new V3(0,70,150));}
   aim(e);if(!ray.ray.intersectPlane(plane,spot))return;
   drag.cs.forEach((c,i)=>{const u=cards.get(c.id);u.mv=null;u.to={p:spot.clone().add(new V3(i*22-(drag.cs.length-1)*11,i*3,0)),q:turn(-tilt,0,false),s:1,full:true};detail(u,true);u.g.position.copy(u.to.p);u.g.quaternion.copy(u.to.q)});dirty=true;
 };
 el.onpointerup=e=>{
-  if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;if(!d.c)return;
-  if(!d.on){if(gs.pile.includes(d.c))play();else pick(d.c);return}
+  if(!playing){drag=null;return}if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;if(!d.c)return;
+  if(!d.on){if(has(gameState.pile,d.c))play();else pick(d.c);return}
   if(busy){show(snap());return}
   aim(e);plane.set(AY,-20);const hit=ray.ray.intersectPlane(plane,spot);
   if(hit&&myTurn()&&Math.hypot(spot.x,spot.z-Z.mid)<105){selected=d.cs;play();return}
-  if(difficulty!=='easy'&&gs.player.hand.includes(d.c)){ // dropped elsewhere: reorder the hand
+  if(mode()!=='easy'&&has(gameState.player.hand,d.c)){ // dropped elsewhere: reorder the hand
     plane.setFromNormalAndCoplanarPoint(C.getWorldDirection(new V3()).negate(),new V3(0,46,262));ray.ray.intersectPlane(plane,spot);
-    const ids=new Set(d.cs.map(c=>c.id)),moved=gs.player.hand.filter(c=>ids.has(c.id)),rest=gs.player.hand.filter(c=>!ids.has(c.id));
-    const N=gs.player.hand.length,per=P?11:20,len=Math.min(per,N),sp=Math.min(P?84:88,len>1?(2*HX-(P?124:150))/(len-1):1);
-    rest.splice(Math.max(0,Math.min(rest.length,Math.round(spot.x/sp+(len-1)/2))),0,...moved);gs.player.hand=rest}
+    const ids=new Set(d.cs.map(c=>c.id)),moved=gameState.player.hand.filter(c=>ids.has(c.id)),rest=gameState.player.hand.filter(c=>!ids.has(c.id));
+    const N=gameState.player.hand.length,per=P?11:20,len=Math.min(per,N),sp=Math.min(P?84:88,len>1?(2*HX-(P?124:150))/(len-1):1);
+    rest.splice(Math.max(0,Math.min(rest.length,Math.round(spot.x/sp+(len-1)/2))),0,...moved);gameState.player.hand=rest}
   show(snap());
 };
-el.onpointercancel=()=>{const d=drag;drag=null;if(d&&d.on)show(snap())};
+el.onpointercancel=()=>{const d=drag;drag=null;if(d&&d.on&&playing)show(snap())};
 el.onkeydown=e=>{
-  if(!gs)return;const z=getActiveZoneCards(gs.player),list=choosing||z.zone!=='hand'?[...z.cards].sort((a,b)=>a.slot-b.slot):hand,K=e.key.toLowerCase();
+  if(!playing||!game.input.enabled)return;const z=getActiveZoneCards(gameState.player),list=choosing||z.zone!=='hand'?[...z.cards].sort((a,b)=>a.slot-b.slot):hand,K=e.key.toLowerCase();
   if(K==='arrowleft'||K==='arrowright'){keys=true;cur=(cur+(K==='arrowleft'?-1:1)+list.length)%Math.max(1,list.length);if(z.zone==='hand')show(snap());const c=list[cur];if(c){note=z.zone==='faceDown'?String(cur+1):c.rank;noteUntil=now+1500;ui()}}
   else if(K==='enter'||K===' '){if(list[cur])pick(list[cur])}else if(K==='p')play();else if(K==='t')take();else return;
   e.preventDefault();
 };
 
 /* ---------- Camera: whatever the window, the whole table and both hands fit ---------- */
+let tx=0,tz=0,fit={d:1200,ph:1,tz:0},near=0,nearTo=0,shade=true;
+// 0 is the slow view behind the menus, 1 is the view for playing.
+function look(){
+  const e=smooth(near),sway=still?.3:Math.sin(now/5200)*.38,a=sway*(1-e),p=fit.ph*e+.66*(1-e),d=fit.d*(e+(P?.82:.72)*(1-e));
+  A.intensity=.3+.34*e;L.intensity=.2+.28*e; // the table is dimmer behind the menus
+  const z=fit.tz*e;C.position.set(Math.sin(a)*Math.cos(p)*d,Math.sin(p)*d,z+Math.cos(a)*Math.cos(p)*d);C.lookAt(0,0,z);C.updateMatrixWorld(true);
+}
 function size(){
   const w=innerWidth,h=innerHeight,portrait=w/h<.85;if(!board||portrait!==P)setTable(portrait);
   R.setSize(w,h);C.aspect=w/h;
   const low=h<=480,ph=P?1.12:.98,top=low?14:P?104:64,bot=low?8:78,side=low?150:10;tilt=ph*.93;
   const pts=[];for(const x of[-1,1])pts.push([x*HX,8,-HZ],[x*HX,-20,HZ],[x*HX*.8,90,-240],[x*(HX-22),0,300],[x*(HX-22),60,300]);
-  let d=1200,tx=0,tz=0;const v=new V3();C.updateProjectionMatrix();
+  let d=1200;tx=0;tz=0;const v=new V3();C.updateProjectionMatrix();
   for(let i=0;i<40;i++){
     C.position.set(tx,Math.sin(ph)*d,tz+Math.cos(ph)*d);C.lookAt(tx,0,tz);C.updateMatrixWorld(true);
     let x1=-9,y0=9,y1=-9;for(const p of pts){v.set(...p).project(C);x1=Math.max(x1,Math.abs(v.x));y0=Math.min(y0,v.y);y1=Math.max(y1,v.y)}
@@ -299,34 +389,91 @@ function size(){
     tz+=((ay0+ay1)/2-(y0+y1)/2)*d*Math.tan(Math.PI/12)*.8;
     d*=1+(Math.max(x1/ax,(y1-y0)/(ay1-ay0))-1)*.7;
   }
-  if(gs){show(snap());ui()}dirty=true;
+  fit={d,ph,tz};if(playing){show(snap());ui()}else if(cards.size)decorate();look();placeLogo();dirty=shade=true;
 }
-addEventListener('resize',size);
+
+/* ---------- The name of the game, in blocks ---------- */
+const LETTERS={D:'1110 1001 1001 1001 1110',A:'0110 1001 1111 1001 1001',N:'10001 11001 10101 10011 10001',I:'111 010 010 010 111',S:'0111 1000 0110 0001 1110',Z:'1111 0001 0110 1000 1111'};
+const LS=new THREE.Scene(),LC=new THREE.PerspectiveCamera(24,1,1,400),letters=[];let logoBox=null,logoAt=0;
+LS.add(new THREE.AmbientLight(0xffffff,.66));{const l=new THREE.DirectionalLight(0xffffff,.5);l.position.set(-12,26,40);LS.add(l)}
+let logoW=0;for(const ch of'DANISZ'){
+  const rows=LETTERS[ch].split(' '),w=rows[0].length,list=[],g=new THREE.Group();
+  rows.forEach((row,y)=>[...row].forEach((on,x)=>{if(on==='1'){const q=rnd(x+logoW,y);list.push({x:x-w/2+.5,y:2-y,z:.5,w:1,h:1,d:1.3+q*.5,c:q>.5?'#cbdbfc':'#dbe6ff'},{x:x-w/2+.5,y:2-y,z:-.9,w:1,h:1,d:1.5,c:'#5b6ee1'})}}));
+  g.add(build(list));g.userData.x=logoW+w/2;logoW+=w+1;letters.push(g);LS.add(g);
+}
+logoW--;for(const g of letters)g.position.x=g.userData.x-logoW/2;
+function placeLogo(){const e=$('logo');logoBox=e?e.getBoundingClientRect():null;if(!logoBox||!logoBox.height)return;
+  LC.aspect=logoBox.width/logoBox.height;LC.position.z=Math.max((logoW+3)/LC.aspect,8.4)/2/Math.tan(Math.PI/15)+2;LC.updateProjectionMatrix();dirty=true}
+function drawLogo(){
+  const b=logoBox,t=(now-logoAt)/1000;
+  letters.forEach((g,i)=>{const q=still?1:clamp((t-i*.09)/.5),w=still?0:t;g.position.y=(1-smooth(q))*7+Math.sin(w*1.7+i*.7)*.18*q;g.rotation.set(Math.sin(w*.9+i)*.05-.1,Math.sin(w*.8+i*.5)*.22,0);g.scale.setScalar(Math.max(.001,smooth(q)))});
+  R.clearDepth();R.setViewport(b.left,innerHeight-b.bottom,b.width,b.height);R.render(LS,LC);R.setViewport(0,0,innerWidth,innerHeight);
+}
 
 /* ---------- Start ---------- */
-for(const[v,key]of[['easy','diffEasy'],['normal','diffNormal'],['hard','diffHard'],['nightmare','diffNightmare']]){const q=document.createElement('option');q.value=v;q.textContent=t(key);$('level').appendChild(q)}
-try{const d=localStorage.getItem('danisz-voxel-level');if(['easy','normal','hard','nightmare'].includes(d))difficulty=d}catch(e){}
-async function start(saved){
-  const id=++run;busy=true;selected=[];groupId=null;choosing=false;drag=null;noteUntil=0;
-  gs=saved||createGame();for(const u of cards.values())S.remove(u.g);cards.clear();
-  const all=[...gs.deck,...gs.pile,...gs.discardOut,...gs.player.hand,...gs.player.faceUp,...gs.player.faceDown,...gs.ai.hand,...gs.ai.faceUp,...gs.ai.faceDown];
-  all.forEach((c,i)=>{const u=makeCard(c,i),p=lie(DX,i*PITCH,Z.mid,0,false);u.to=p;u.g.position.copy(p.p);u.g.quaternion.copy(p.q)});
-  ui();await show(snap(),{gap:saved?0:75});if(id!==run)return;
-  busy=false;show(snap());ui();if(gs.turn==='ai'&&!gs.winner){await wait(600);if(id===run)act('ai',()=>aiTakeTurn(gs))}
+const everyCard=g=>[...g.deck,...g.pile,...g.discardOut,...['player','ai'].flatMap(w=>[...g[w].hand,...g[w].faceUp,...g[w].faceDown])];
+// New cards start where the old ones lay, so the cards on the menu fly into the deck.
+function fill(list){
+  const old=new Map(cards);for(const u of old.values())S.remove(u.g);cards.clear();
+  list.forEach((c,i)=>{const u=makeCard(c,i),w=old.get(c.id),p=w?{p:w.g.position,q:w.g.quaternion,s:w.g.scale.x}:lie(DX,i*PITCH,Z.mid,0,false);
+    u.g.position.copy(p.p);u.g.quaternion.copy(p.q);u.g.scale.setScalar(p.s);u.to={p:p.p.clone(),q:p.q.clone(),s:p.s,full:true}});
 }
-$('again').onclick=()=>start();
-$('level').onchange=e=>{difficulty=e.target.value;try{localStorage.setItem('danisz-voxel-level',difficulty)}catch(x){}start()};
-requestAnimationFrame(function loop(n){
-  now=n;for(let i=timers.length-1;i>=0;i--)if(timers[i].at<=now)timers.splice(i,1)[0].r();
-  for(const u of cards.values())if(u.mv){move(u);dirty=true}
-  for(let i=fx.length-1;i>=0;i--){dirty=true;if(!fx[i]())fx.splice(i,1)}
-  if(dirty&&gs){R.render(S,C);dirty=false}
-  requestAnimationFrame(loop);
-});
+const stack=(i,x=DX)=>lie(x+(rnd(i,3)-.5)*2.4,i*PITCH,Z.mid+(rnd(i,7)-.5)*2.4,0,false,true);
+async function deal(id){
+  busy=true;selected=[];groupId=null;choosing=false;drag=null;noteUntil=0;$('again').disabled=false;
+  const all=everyCard(gameState);fill(all);sfxShuffle(8);ui();
+  let end=0;all.forEach((c,i)=>{end=Math.max(end,go(cards.get(c.id),stack(i),{delay:i*5,dur:380,arc:70,force:true}))});
+  await wait(end+80);if(id!==run)return;await show(snap(),{gap:75});if(id!==run)return;
+  settle(id);
+}
+function restart(){
+  if(role==='guest'){DaniszOnline.sendMove({kind:'rematchRequest'});$('again').disabled=true;wait(4000).then(()=>{$('again').disabled=false});return}
+  const id=++run;gameState=createGame();nextMove=null;if(role==='host')send(null);return deal(id);
+}
+$('again').onclick=()=>{sfxClick();restart()};$('leave').onclick=()=>{sfxClick();game.scene.start(role?'menu':'confirm')};
+async function enter(match){
+  const id=++run,me=window.DaniszAccount?DaniszAccount.getState().profile:null,mine=me?me.equipped_card_deck:null;
+  role=match?match.role:null;net=match?{lobbyId:match.lobbyId,ranked:!!match.ranked,name:match.opponentPseudo||null,elo:match.opponentElo,banner:match.opponentBanner||null,started:false}:null;
+  sending=0;optimistic=null;queue=[];nextMove=null;selected=[];busy=true;seen=null;hand=[];cur=0;keys=false;
+  gameState=role==='guest'?createEmptyOnlineState():createGame();
+  playing=true;hud.hidden=false;nearTo=1;if(still)near=1;el.tabIndex=0;ui();
+  // both players see the same deck, chosen as in the game
+  await loadDeck(match?(role==='host'?pickShared(match.lobbyId,'deck',mine,match.opponentCardDeck):pickShared(match.lobbyId,'deck',match.opponentCardDeck,mine)):mine);
+  if(id!==run)return;
+  if(role==='host'){
+    let ready=false;const g=net;DaniszOnline.joinGameChannel(net.lobbyId,{onReady:()=>{if(net!==g)return;if(ready&&gameState.turnCount)return;ready=true;send(null)},onMove:m=>{if(net===g)remote(m)}});
+  }else if(role==='guest'){
+    busy=false;const g=net;await DaniszOnline.joinGameChannel(net.lobbyId,{onState:p=>{if(net===g)apply(p)}});
+    while(net===g&&!g.started){DaniszOnline.announceReady();await new Promise(r=>setTimeout(r,1000))}
+    return;
+  }
+  return deal(id);
+}
+// The cards behind the menus: a deck, and a ring of cards that now and then turn over.
+const ring=(i,up)=>{const a=i/18*Math.PI*2,rx=HX*.74,rz=138;return lie(Math.cos(a)*rx,6+i*.25,Math.sin(a)*rz,-a-Math.PI/2+(rnd(i,9)-.5)*.3,up,true,P?.8:1)};
+const facing=[];
+function decorate(){[...cards.values()].forEach((u,i)=>{if(i<18){facing[i]=facing[i]??i%3!==0;go(u,ring(i,facing[i]),{delay:i*18,arc:60})}
+  else{const n=i-18;go(u,n<22?stack(n):n<25?lie((n-23)*26,(n-22)*PITCH,Z.mid,(23-n)*.25,true):stack(n-25,-DX),{delay:i*8})}});dirty=shade=true}
+let flipAt=3000;
+async function leave(){
+  if(role&&window.DaniszOnline)DaniszOnline.leaveGameChannel();
+  const id=++run;playing=false;role=null;net=null;queue=[];busy=false;drag=null;selected=[];hud.hidden=true;$('end').hidden=true;$('toast').hidden=true;nearTo=0;if(still)near=0;el.tabIndex=-1;el.style.cursor='';
+  await loadDeck(null);if(id!==run)return;if(!cards.size)fill(shuffle(buildDeck()));for(const u of cards.values())u.front.material=lit;decorate();
+}
+let before=0,drawn=0;
+function tick(n){
+  const dt=Math.min(100,n-before);before=now=n;for(let i=timers.length-1;i>=0;i--)if(timers[i].at<=now)timers.splice(i,1)[0].r();
+  for(const u of cards.values())if(u.mv){move(u);dirty=shade=true}
+  for(let i=fx.length-1;i>=0;i--){dirty=shade=true;if(!fx[i]())fx.splice(i,1)}
+  if(near!==nearTo){near=nearTo>near?Math.min(nearTo,near+dt/1100):Math.max(nearTo,near-dt/1100);look();counts();dirty=true}
+  else if(!playing&&!still&&n-drawn>30){look();dirty=true;
+    if(n>flipAt&&cards.size){flipAt=n+1400;const i=Math.floor(Math.random()*18),u=[...cards.values()][i];if(u&&!u.mv){facing[i]=!facing[i];go(u,ring(i,facing[i]),{force:true,dur:620,arc:64})}}}
+  if(dirty&&!document.hidden){if(shade)R.shadowMap.needsUpdate=true;shade=false;drawn=n;R.clear();R.render(S,C);if(logoBox&&logoBox.height&&!playing)drawLogo();dirty=false}
+}
+requestAnimationFrame(function loop(n){tick(n);requestAnimationFrame(loop)});
+setInterval(()=>{if(document.hidden)tick(performance.now())},250); // keep a match between two people going in a background tab
 size();
-const hot=window.claude?.hot;
-hot?.snapshot?.(()=>({gs,difficulty}));
-const boot=d=>{if(d&&d.difficulty)difficulty=d.difficulty;$('level').value=difficulty;$('wait').hidden=true;start(d&&d.gs)};
-hot?.ready?hot.ready(boot):boot(hot?.data);
-window.daniszTable={get gs(){return gs},get busy(){return busy},get hand(){return hand},cards,pick,play,take,start};
-}
+const api={enter,leave,showToast,refresh(){if(playing){show(snap());ui()}},resize:size,logo(){const had=logoBox;placeLogo();if(!had)logoAt=now},noLogo(){logoBox=null;dirty=true},
+  get busy(){return busy},get playing(){return playing},get role(){return role},get hand(){return hand},get net(){return net},cards,pick,play,take,restart};
+return api;
+})();
