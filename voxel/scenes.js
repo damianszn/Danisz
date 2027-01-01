@@ -1,0 +1,155 @@
+// The screens around the table. They follow the live game's screens, and use its texts, accounts and online play.
+{
+// The old title font had no accents, so some French and Polish texts were written without them. The block letters have them.
+Object.assign(I18N.fr,{turnYou:'À TOI DE JOUER',statusWin:'TU AS GAGNÉ !',statusLose:"L'ADVERSAIRE A GAGNÉ.",statusChooseFaceUp:'CHOISIS UNE CARTE À RÉCUPÉRER AVEC LE TAS',defeat:'DÉFAITE',diffTitle:'Choisis la difficulté',confirmRulesTitle:'Règles',onlineCreateBtn:'Créer un code',rulesBtn:'Règles du jeu'});
+Object.assign(I18N.pl,{statusWin:'WYGRAŁEŚ!',statusLose:'PRZECIWNIK WYGRAŁ.',statusChooseFaceUp:'WYBIERZ KARTĘ DO ZATRZYMANIA ZE STOSU',btnTake:'Weź',btnBackToMode:'Wróć',victory:'ZWYCIĘSTWO',defeat:'PORAŻKA',diffTitle:'Wybierz poziom trudności',diffEasy:'Łatwy',onlineCreateBtn:'Utwórz kod'});
+const screen=document.createElement('main');screen.id='screen';document.body.appendChild(screen);
+const acc=()=>window.DaniszAccount,prof=()=>acc()?acc().getState().profile:null,clickers=new Map();
+// Builds the screen from text. It is only replaced when something changed, so a press is never lost to a redraw.
+let shown='';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+function btn(id,label,fn,o={}){clickers.set(id,fn);return`<button type="button" class="vx ${o.cls||''}" data-go="${id}" ${o.off?'disabled':''} ${o.aria?`aria-label="${esc(o.aria)}"`:''}>${esc(label)}${o.sub?`<small>${esc(o.sub)}</small>`:''}</button>`}
+const back=fn=>btn('back','←',fn,{cls:'back blue',aria:t('btnBackToMode')});
+function put(html,shade){
+  document.documentElement.lang=lang;screen.className='';Table.gloom(shade?.45:0);if(html===shown)return;shown=html;
+  const f=document.activeElement?.dataset?.go;screen.innerHTML=html;if(f)screen.querySelector(`[data-go="${f}"]`)?.focus();Blocks.stir();
+}
+screen.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b||b.disabled)return;const fn=clickers.get(b.dataset.go);if(fn){sfxClick();fn()}});
+
+const LABEL={easy:'diffEasy',normal:'diffNormal',hard:'diffHard',nightmare:'diffNightmare'},S={};
+S.menu={
+  create(){this.render()},
+  render(){
+    const go=(k,d)=>()=>game.scene.start(k,d);
+    put(`<div id="logo" role="heading" aria-level="1" aria-label="Danisz"></div><div class="grid six">
+      ${btn('ai',t('menuVsAI'),go('difficulty'))}${btn('ranked',t('menuRanked'),go('online-lobby',{ranked:true}))}
+      ${btn('online',t('menuOnline'),go('online-lobby',{ranked:false}))}${btn('ffa',t('menuFFA'),null,{off:true,sub:t('comingSoon')})}
+      ${btn('rules',t('rulesBtn'),()=>window.__openTutorial&&window.__openTutorial(),{cls:'blue'})}${btn('tuto',t('tutorialBtn'),null,{off:true,sub:t('comingSoon')})}</div>
+      <div class="foot"><button type="button" data-go="priv">Hugin Corp™</button><span>${esc(t('lastUpdateLabel'))} ${LAST_UPDATE}</span></div>`);
+    clickers.set('priv',()=>window.__openPrivacyPolicy&&window.__openPrivacyPolicy());
+    Table.logo();const r=document.getElementById('logo').getBoundingClientRect();
+    if(window.__setAccountHintAvail)window.__setAccountHintAvail(r.right,screen.clientWidth);if(window.__setShopBubblePos)window.__setShopBubblePos(r.left,screen.clientWidth);
+  }
+};
+S.difficulty={
+  create(){this.render()},
+  render(){put(back(()=>game.scene.start('menu'))+`<h1 data-vt="ice">${esc(t('diffTitle'))}</h1><div class="grid">${Object.entries(LABEL).map(([k,l])=>btn(k,t(l),()=>{difficulty=k;game.scene.start('confirm')},{sub:t(l+'Sub')})).join('')}</div>`)}
+};
+S.confirm={
+  create(){
+    this.rows=acc()?null:[];this.render();const d=difficulty;
+    if(acc())acc().fetchModeLeaderboard(d,10).catch(()=>[]).then(rows=>{if(d!==difficulty||!this.scene.isActive())return;this.rows=rows||[];this.render()});
+  },
+  board(){
+    if(!this.rows)return`<p>${esc(t('leaderboardLoading'))}</p>`;if(!this.rows.length)return`<p>${esc(t('leaderboardEmpty'))}</p>`;
+    const groups=[];for(const r of this.rows){const l=groups[groups.length-1];if(l&&l.rank===r.rank)l.names.push(r.pseudo);else groups.push({rank:r.rank,tours:r.tours,names:[r.pseudo]})}
+    return`<table class="ranks"><tr><th></th><th>${esc(t('leaderboardColPseudo'))}</th><th>${esc(t('leaderboardColTurns'))}</th></tr>${groups.map(g=>`<tr><td>${['🥇','🥈','🥉'][g.rank-1]||esc(g.rank)}</td><td>${esc(g.names.join(` ${t('leaderboardTieJoiner')} `))}</td><td>${esc(g.tours)}</td></tr>`).join('')}</table>`
+      +(acc()&&acc().hasAccount()?'':`<p style="margin-top:12px;text-align:center;color:#aebbe6">${esc(t('leaderboardGuestMsg'))}</p>`);
+  },
+  render(){put(back(()=>game.scene.start('difficulty'))+`<h1 data-vt="ice">${esc(t(LABEL[difficulty]))}</h1><div class="setup"><section class="block"><h2>🏆 ${esc(t('confirmLeaderboardTitle'))}</h2>${this.board()}</section>
+    <div class="side"><section class="block"><h2>${esc(t('confirmRulesTitle'))}</h2><ul>${t(LABEL[difficulty]+'Rules').split('\n').map(l=>`<li>${esc(l)}</li>`).join('')}</ul></section>${btn('deal',t('confirmDealBtn'),()=>game.scene.start('main'),{cls:'main'})}</div></div>`,true)}
+};
+S['online-lobby']={
+  create(data){
+    Object.assign(this,{ranked:!!(data&&data.ranked),mode:'choice',error:'',lobbyId:null,code:null,online:null,waiting:null});
+    window.__onlineLobbyModeChange&&window.__onlineLobbyModeChange(acc()&&acc().hasAccount()?'choice':null);
+    if(window.DaniszOnline){
+      DaniszOnline.joinPresence(n=>{this.online=n;if(this.scene.isActive())this.render()});
+      const ask=()=>DaniszOnline.getQueueCount(this.ranked).then(n=>{if(!this.scene.isActive())return;this.waiting=n;this.render()});
+      ask();this.timer=setInterval(ask,3000);
+    }
+    this.render();
+  },
+  shutdown(){clearInterval(this.timer);if(window.DaniszOnline){DaniszOnline.stopWatching();DaniszOnline.leavePresence()}window.__onlineLobbyModeChange&&window.__onlineLobbyModeChange(null)},
+  setMode(m){this.mode=m;window.__onlineLobbyModeChange&&window.__onlineLobbyModeChange(m);this.render()},
+  matched(role){
+    this.setMode('matched');const info=DaniszOnline.getOpponentInfo(this.lobbyId).catch(()=>null);
+    this.time.delayedCall(900,async()=>{
+      const o=await info,me=prof();if(!this.scene.isActive()||this.mode!=='matched')return;
+      window.__vsIntroData={lobbyId:this.lobbyId,role,ranked:this.ranked,me:me?{pseudo:me.pseudo,elo:me.elo,banner:me.equipped_banner,cardDeck:me.equipped_card_deck}:null,
+        opponent:o?{pseudo:o.pseudo,elo:o.elo,banner:o.equippedBanner,cardDeck:o.equippedCardDeck}:null};
+      game.scene.start('vs-intro');
+    });
+  },
+  watch(id){DaniszOnline.watchLobby(id,row=>{if(row.status==='active'&&this.scene.isActive()&&this.mode!=='matched')this.matched('host')})},
+  open(call,then){
+    if(!window.DaniszOnline)return;this.error='';this.setMode('searching');
+    call().then(r=>{if(!this.scene.isActive())return;if(r.error){this.error=t('accountErrorUnknown');this.setMode('choice');return}this.lobbyId=r.lobbyId;then(r)});
+  },
+  queue(){this.open(()=>DaniszOnline.joinRandomQueue(this.ranked),r=>r.matched?this.matched('guest'):this.watch(r.lobbyId))},
+  invite(){this.open(()=>DaniszOnline.createInviteLobby(this.ranked),r=>{this.code=r.code;this.setMode('waiting-invite');this.watch(r.lobbyId)})},
+  stop(){if(window.DaniszOnline){DaniszOnline.leaveQueue();DaniszOnline.stopWatching()}},
+  cancel(){this.stop();this.error='';this.setMode('choice')},
+  joinInvite(code,errorEl){ // called by the code panel of the game
+    if(!window.DaniszOnline)return;
+    DaniszOnline.joinInviteLobby(code).then(r=>{if(!this.scene.isActive())return;
+      if(r.error){if(errorEl)errorEl.textContent=t(r.error==='notFound'?'onlineErrorNotFound':r.error==='ownLobby'?'onlineErrorOwnLobby':'accountErrorUnknown');return}
+      if(errorEl)errorEl.textContent='';this.lobbyId=r.lobbyId;this.ranked=r.ranked;this.matched('guest')});
+  },
+  render(){
+    const top=back(()=>{this.stop();game.scene.start('menu')})+`<h1 data-vt="ice">${esc(t(this.ranked?'menuRanked':'onlineLobbyTitle'))}</h1>`;
+    if(!(acc()&&acc().hasAccount()))return put(top+`<div class="block"><p>${esc(t('onlineNeedsAccountMsg'))}</p></div>`);
+    let info='',body='';const me=prof();
+    if(this.mode!=='matched'){
+      if(this.online!==null&&this.waiting!==null)info+=`<p>${esc(t('onlineStatsLine',{online:this.online,queue:this.waiting}))}</p>`;
+      if(this.ranked&&me){const e=eloTier(me.elo);info+=`<p style="color:${e.color}">${e.emoji} ${esc(t(e.key))} · ${esc(t('accountEloLabel',{elo:me.elo}))}</p>`}
+    }
+    const cancel=()=>btn('cancel',t('btnCancel'),()=>this.cancel(),{cls:'blue'});
+    if(this.mode==='choice')body=`<div class="lobby">${btn('queue',t('onlineQueueBtn'),()=>this.queue(),{cls:'main'})}${btn('invite',t('onlineCreateBtn'),()=>this.invite())}</div>${this.error?`<p class="err">${esc(this.error)}</p>`:''}<div class="room"></div>`;
+    else if(this.mode==='searching')body=`<p>${esc(t('onlineSearching'))}</p>${cancel()}`;
+    else if(this.mode==='waiting-invite')body=`<div class="block" style="text-align:center"><p>${esc(t('onlineWaitingTitle'))}</p><p>${esc(t('onlineYourCode'))}</p><p class="code">${esc(this.code)}</p></div>${cancel()}`;
+    else body=`<h1 data-vt="ice">${esc(t('onlineMatchedMsg'))}</h1>`;
+    put(top+info+body);
+  }
+};
+S['vs-intro']={
+  create(){this.d=window.__vsIntroData||{};window.__vsIntroData=null;this.render();
+    this.time.delayedCall(1500,()=>{const d=this.d,o=d.opponent,m=d.me;
+      window.__onlineMatch={lobbyId:d.lobbyId,role:d.role,ranked:d.ranked,opponentPseudo:o?o.pseudo:null,opponentElo:o&&o.elo!=null?o.elo:null,opponentBanner:o?o.banner:null,myBanner:m?m.banner:null,opponentCardDeck:o?o.cardDeck:null,myCardDeck:m?m.cardDeck:null};
+      game.scene.start('main')})},
+  side(p){
+    const e=p&&p.elo!=null?eloTier(p.elo):null,b=p?getBanner(p.banner):null,c=e?e.color:'#fff',n=(p&&p.pseudo)||'???';
+    return`<div class="who"><span style="color:${c};${b?`background:${b.color};`:''}${b&&isColorTooClose(c,b.color)?`-webkit-text-stroke:1px ${darkenColor(b.color)}`:''}">${esc(b?`${b.left} ${n} ${b.right}`:n)}</span>${e?`<i style="color:${c}">${e.emoji} ${esc(t(e.key))}</i>`:''}</div>`},
+  render(){put(`<div class="versus">${this.side(this.d.me)}<b>VS</b>${this.side(this.d.opponent)}</div>`,true)}
+};
+S.main={
+  create(){put('');screen.hidden=true;const m=window.__onlineMatch;window.__onlineMatch=null;Table.enter(m||null)},
+  shutdown(){screen.hidden=false;Table.leave()},
+  render(){Table.refresh()}
+};
+
+// Every effect on demand, to judge them without waiting for the right cards: open the page with #effects at the end.
+S.effects={
+  create(){screen.classList.add('low');this.render();Table.demo('A',1)},
+  shutdown(){Table.leave()},
+  render(){
+    const war=n=>t('battle',{n,turn:''}).replace(/[\s:]+$/,''),fx=(id,label,...a)=>btn('fx'+id,label,()=>Table.demo(...a),{cls:id[0]==='w'?'main':'blue'});
+    put(back(()=>{history.replaceState(null,'',location.pathname+location.search);game.scene.start('menu')})+`<div class="effects"><div>${[1,2,3,4,6].map(n=>fx('w'+n,war(n),n%2?'A':'3',n)).join('')}</div><div>${fx('2','2','2')}${fx('3','3','3')}${fx('7','7','7')}${fx('8','8','8')}${fx('10','10','10')}</div></div>`);screen.classList.add('low');
+  }
+};
+
+/* The small part of Phaser's interface that the game's own panels talk to. */
+let now=null,turn=0;
+for(const[key,s]of Object.entries(S)){
+  s.scene={isActive:()=>now===key,start:(k,d)=>game.scene.start(k,d)};
+  s.time={delayedCall:(ms,fn)=>{const at=turn;setTimeout(()=>{if(at===turn)fn()},ms)}};
+}
+game={
+  input:{enabled:true},
+  scale:{resize(){Table.resize();if(now&&now!=='main')S[now].render()}},
+  scene:{
+    isActive:k=>now===k,getScene:k=>S[k],
+    start(k,d){const old=now;now=k;turn++;if(old&&S[old].shutdown)S[old].shutdown();shown='';if(k!=='menu')Table.noLogo();Blocks.fresh();
+      if(window.__onSceneChange)window.__onSceneChange(k);S[k].create(d);screen.scrollTop=0;document.documentElement.lang=lang}
+  }
+};
+// The panels are set up further down the page, so the first screen waits for them.
+// A switch for the animations, next to the one for sound.
+const MOTION={fr:'Animations',en:'Animations',nl:'Animaties',pl:'Animacje'};
+function motionSwitch(){
+  const b=document.createElement('button'),show=()=>{b.innerHTML=`<span class="sfx-icon">${Table.still?'⏸':'▶'}</span><span>${MOTION[lang]||MOTION.en}</span>`;b.setAttribute('aria-pressed',String(!Table.still))};
+  b.id='motion-toggle-btn';b.type='button';document.getElementById('sfx-toggle-btn').after(b);b.onclick=()=>{Table.setStill(!Table.still);show()};
+  const was=window.__applyLang;window.__applyLang=l=>{was(l);show()};show();
+}
+addEventListener('DOMContentLoaded',()=>{motionSwitch();const all=location.hash==='#effects';if(!all)Table.leave();game.scene.start(all?'effects':'menu');if(document.fonts)document.fonts.ready.then(()=>game.scale.resize())});
+}

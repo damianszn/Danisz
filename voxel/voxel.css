@@ -1,0 +1,165 @@
+/* The voxel look: chunky blocks, notched corners, no soft shadows. Loaded after the game's own styles. */
+@font-face{font-family:"Danisz Blocks";src:url(fonts/danisz-blocks.woff2) format("woff2")}
+@font-face{font-family:"Jersey 15";src:url(fonts/jersey-15.woff2) format("woff2")}
+@font-face{font-family:"Jersey 15";src:url(fonts/jersey-15-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+1E00-1E9F,U+1EF2-1EFF,U+20A0-20C0}
+/* The game's own panels ask for the old fonts by name, so those names lead to the new ones. */
+@font-face{font-family:"Press Start 2P";src:url(fonts/danisz-blocks.woff2) format("woff2")}
+@font-face{font-family:"VT323";src:url(fonts/jersey-15.woff2) format("woff2")}
+@font-face{font-family:"VT323";src:url(fonts/jersey-15-ext.woff2) format("woff2");unicode-range:U+0100-02BA,U+1E00-1E9F,U+1EF2-1EFF,U+20A0-20C0}
+:root{--blocks:"Danisz Blocks",monospace;--text:"Jersey 15",system-ui,sans-serif;--night:#1b1f3a;--block:#2c3360;--well:#20254a;--ice:#cbdbfc;--blue:#5b6ee1;--blue2:#37439b;--tan:#d9a066;--tan2:#8f563b;--red:#d95763;--red2:#8e2f3c;
+--notch:polygon(0 6px,6px 6px,6px 0,calc(100% - 6px) 0,calc(100% - 6px) 6px,100% 6px,100% calc(100% - 6px),calc(100% - 6px) calc(100% - 6px),calc(100% - 6px) 100%,6px 100%,6px calc(100% - 6px),0 calc(100% - 6px))}
+html,body{margin:0;height:100%;background:var(--night);color:var(--ice);color-scheme:dark;overflow:hidden;font:20px/1.3 var(--text);font-variant-ligatures:none}
+button,input{font-variant-ligatures:none}
+canvas.px{width:28px;height:28px;image-rendering:pixelated;vertical-align:-8px}
+[hidden]{display:none!important}
+#game-container{position:fixed;inset:0;overflow:hidden}
+#game-container canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline-offset:-6px}
+canvas:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:-5px}
+
+/* A .vx button only keeps its place and its text here. blocks.js draws it in 3D on the table's canvas. */
+.vx{font:24px/1 var(--blocks);min-height:66px;min-width:0;padding:0 20px 8px;border:0;background:none;color:transparent;cursor:pointer;white-space:nowrap;overflow:hidden;-webkit-tap-highlight-color:transparent;user-select:none}
+.vx:disabled{cursor:default}
+.vx:has(small){min-height:84px;padding-top:2px}.vx small{display:block;font:20px/1 var(--text);color:#37439b;margin-top:10px;white-space:normal}.vx.blue small{color:#fff}.vx.main small{color:#45220f}.vx:disabled small{color:#98a3d3}
+.vx small{animation:appear .2s .15s both}body.still .vx small{animation:none}@keyframes appear{from{opacity:0}}
+[data-vt]{color:transparent!important;text-shadow:none!important;user-select:none}
+/* The same blocks, flat, for the buttons inside the game's own panels. */
+#account-panel button.primary,#online-join-btn,.shop-banner-btn,#tutorial-prev-btn,#tutorial-next-btn{
+  font:16px/1 var(--blocks);min-height:46px;padding:6px 12px 14px;border:0;border-radius:0;cursor:pointer;background:var(--tan);color:#45220f;
+  box-shadow:inset 0 3px 0 #f0c48e,inset 0 -8px 0 var(--tan2);clip-path:var(--notch);-webkit-tap-highlight-color:transparent}
+#account-panel button.primary:active,#online-join-btn:active,.shop-banner-btn:active:not(:disabled){padding-top:12px;padding-bottom:8px;box-shadow:inset 0 3px 0 var(--tan2),inset 0 -2px 0 var(--tan2)}
+
+/* ---------- Screens ---------- */
+#screen{position:fixed;inset:0;z-index:2;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:18px;padding:52px 16px 56px;box-sizing:border-box;text-align:center}
+#screen h1{margin:0;font:32px/1.375 var(--blocks);max-width:calc(100vw - 150px)}@media(min-width:900px) and (min-height:600px){#screen h1{font-size:48px}}@media(max-width:600px){#screen h1{font-size:24px;max-width:calc(100vw - 32px)}}
+.grid .vx{font-size:24px}@media(min-width:900px) and (min-height:600px){.grid .vx,.setup .vx,.lobby .vx{font-size:32px;min-height:84px}.grid .vx:has(small){min-height:100px}}
+#screen p{margin:0;text-shadow:0 2px 0 var(--night)}
+.back{position:fixed;top:46px;left:10px;min-width:48px;padding-left:12px;padding-right:12px}
+#logo{flex:none;width:min(620px,100vw - 148px);height:clamp(84px,24vh,190px)}
+.grid{display:grid;grid-template-columns:1fr;grid-auto-rows:1fr;gap:10px;width:min(400px,100%)}
+@media(min-aspect-ratio:1/1){.grid{grid-template-columns:1fr 1fr;width:min(760px,100%);gap:14px}}
+.foot{position:fixed;inset:auto 14px 10px;display:flex;justify-content:space-between;align-items:center;font-size:17px;color:#aebbe6}
+.foot button{all:unset;cursor:pointer;min-height:36px;display:flex;align-items:center}
+.foot button:focus-visible{outline:3px solid #fff}
+.block{background:var(--block);clip-path:var(--notch);box-shadow:inset 0 4px 0 #414a85,inset 0 -6px 0 #1f2549;padding:18px 20px 22px;text-align:left;box-sizing:border-box;overflow:auto}
+.block h2{margin:0 0 12px;font:24px/1.2 var(--blocks);color:var(--tan);text-align:center}
+.block li{margin:0 0 10px;font-size:22px}.block ul{margin:0;padding:0;list-style:none}
+.setup{display:grid;gap:14px;width:min(980px,100%);grid-template-columns:1fr;flex:0 1 auto}
+.setup .side{display:grid;gap:14px;align-content:start}
+@media(min-aspect-ratio:1/1){.setup{grid-template-columns:1fr 1fr}}
+.setup .vx{min-height:82px}
+table.ranks{width:100%;border-collapse:collapse;font-size:22px}
+table.ranks th{font-weight:400;font-size:17px;color:#aebbe6;text-align:left}
+table.ranks td,table.ranks th{padding:3px 6px;overflow-wrap:anywhere}
+table.ranks td:first-child{width:34px;text-align:center}table.ranks :is(td,th):last-child{text-align:right}
+#screen .code{font:48px/1.375 var(--blocks);margin-top:8px;color:#fff;text-shadow:0 6px 0 var(--blue)}
+.lobby{display:grid;gap:12px;width:min(360px,100%)}
+.room{height:96px;flex:none}
+.err{color:#ffb3ba}
+.versus{display:flex;align-items:center;justify-content:center;gap:5vw;width:100%}
+.versus>b{font:56px/1 var(--blocks);color:#fff;background:var(--red);padding:18px 16px 24px;box-shadow:inset 0 5px 0 #f08a93,inset 0 -9px 0 var(--red2);clip-path:var(--notch)}
+.who{flex:1 1 0;min-width:0;display:grid;gap:10px;justify-items:center}
+.who span{font:24px/1.4 var(--blocks);padding:12px 16px;background:var(--block);clip-path:var(--notch);overflow-wrap:anywhere}
+.who i{font-style:normal;font-size:24px;text-shadow:0 2px 0 var(--night)}
+@media(max-aspect-ratio:1/1){.versus{flex-direction:column;gap:5vh}.who{flex:none;max-width:100%}}
+
+/* ---------- During a match ---------- */
+#hud{position:fixed;inset:0;z-index:1;pointer-events:none}
+#hud button{pointer-events:auto;min-width:120px}
+#top{position:absolute;inset:10px 14px auto 96px;display:flex;gap:12px;justify-content:space-between;align-items:flex-start}
+#status{margin:0;font:24px/1.3 var(--blocks);color:#fff}
+#log{margin:2px 0 0;max-width:46ch;min-height:2.4em;font-size:20px;line-height:1.2}#log span{display:block}#log span:first-child:not(:last-child){opacity:.65}#log .hot{color:#f0c48e}
+#flag{display:inline-block;margin:4px 0 0;padding:7px 10px 9px;font:16px/1.3 var(--blocks);background:var(--tan);color:var(--night);clip-path:var(--notch)}
+#flag.war{background:var(--red);color:#fff}
+#turns{flex:none;font:24px/1 var(--blocks);padding:10px 12px 14px;background:var(--block);box-shadow:inset 0 3px 0 #414a85,inset 0 -5px 0 #1f2549;clip-path:var(--notch)}
+#keys{position:absolute;inset:auto 16px 4px;display:flex;justify-content:center;gap:16px}
+.n{position:absolute;left:0;top:0;font:16px/1.2 var(--blocks);color:#fff;background:#1b1f3acc;padding:5px 6px;white-space:nowrap}
+#toast{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:80vw;font:16px/1.6 var(--blocks);text-align:center;padding:16px 20px 20px;background:var(--red);color:#fff;box-shadow:inset 0 4px 0 #f08a93,inset 0 -7px 0 var(--red2);clip-path:var(--notch);z-index:3}
+#toast.good{background:#3c7a4a;box-shadow:inset 0 4px 0 #6fb57f,inset 0 -7px 0 #265231}
+#end{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;text-align:center}
+#end h1{margin:0;font:96px/1.2 var(--blocks)}@media(max-width:700px){#end h1{font-size:64px}}@media(max-height:480px){#end h1{font-size:56px}}
+#hud.over #top{visibility:hidden}
+#end p{margin:0 0 10px;font:32px/1.2 var(--blocks);text-transform:uppercase}@media(max-width:700px),(max-height:480px){#end p{font-size:24px}}
+#end div{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+#end+#toast,#hud.over #toast{top:22%}
+#no3d{position:fixed;inset:0;z-index:5;display:grid;place-content:center;gap:16px;justify-items:center;padding:20px;text-align:center;background:var(--night)}#no3d a{color:var(--tan)}
+@media(max-width:600px){#status{font-size:16px;line-height:1.5}#log{font-size:18px}#top{gap:8px}}
+@media(max-height:480px){#keys{inset:auto 14px 14px auto;flex-direction:column-reverse}#status{font-size:16px}#log{max-width:25vw;font-size:15px}.setup{width:calc(100% - 130px)}#screen{gap:10px;padding-top:8px;padding-bottom:24px}#logo{height:96px}.vx{min-height:56px}.setup .vx{min-height:60px}.room{height:70px}.back{top:42px}#online-join-panel{bottom:8px!important}}
+@media(max-height:480px) and (min-aspect-ratio:3/2){.grid.six{grid-template-columns:1fr 1fr 1fr}}
+
+/* ---------- The game's own panels, in blocks ---------- */
+#ui-bar button{width:36px;height:36px;color:var(--ice);font-size:20px;opacity:1}
+#account-bar button{color:var(--ice);opacity:1}
+#lang-popup,#account-panel,#online-join-panel,#tutorial-modal,#privacy-modal,#shop-modal,#personalize-modal{background:var(--block);color:var(--ice);border:0;border-radius:0;clip-path:var(--notch);box-shadow:inset 0 4px 0 #414a85,inset 0 -6px 0 #1f2549}
+#lang-popup{padding:14px}#settings-title,#lang-popup button{color:#aebbe6}#lang-popup button.active,#lang-popup button:hover{color:#fff}#settings-col-divider{background:#4a5496}
+#account-panel{padding:16px 16px 22px;width:290px}
+#account-panel input:not([type=checkbox]),#online-join-input{background:var(--night);border:0;border-radius:0;color:#fff;box-shadow:inset 0 3px 0 #11142a}
+#account-panel input::placeholder,#online-join-input::placeholder{color:#8f9acb}
+.account-tab{border:0;border-radius:0;background:var(--well);color:#aebbe6;font-size:17px}.account-tab.active{background:var(--blue);color:#fff}
+#account-panel button.secondary,.shop-banner-btn.unequip{background:var(--blue);color:#fff;border:0;border-radius:0;font-size:17px;box-shadow:inset 0 -4px 0 var(--blue2);clip-path:none}
+#account-panel button.danger{border:0;color:#ffb3ba;opacity:1}
+#account-panel button.primary{font-size:11px;min-height:44px}
+#account-pseudo-display,#account-topscores-title,#shop-title,#personalize-title,#privacy-title,.tutorial-slide-title{color:var(--tan)}
+#shop-modal h3,#personalize-modal h3,#privacy-modal h3{color:#fff}
+#account-elo-display,#account-stats,#account-consent-label,.topscore-row span:first-child,.online-match-row .row2,#shop-guest-msg,#personalize-empty-msg,.shop-soon,.shop-banner-price,#privacy-lang-note{color:#aebbe6}
+#account-consent-text a{color:#fff}#account-error,#online-join-error,#shop-msg{color:#ffb3ba}
+#account-medals-count,.online-match-row{border-color:#4a5496}
+#tutorial-overlay,#privacy-overlay,#shop-overlay,#personalize-overlay{background:#1b1f3ab3}
+#tutorial-close-btn,#privacy-close-btn,#shop-close-btn,#personalize-close-btn{color:#fff;opacity:1;min-width:44px;min-height:44px;top:8px;right:8px}
+.shop-banner-card{background:var(--well);border:0;border-radius:0;clip-path:var(--notch);padding:14px 10px}
+.shop-banner-preview{border-radius:0}.shop-banner-btn{font:17px/1 var(--text);min-height:42px;padding:4px 8px 10px}
+.shop-banner-btn.equipped{background:#3c7a4a;color:#fff;box-shadow:inset 0 4px 0 #6fb57f,inset 0 -8px 0 #265231}
+.shop-banner-preview img,#tutorial-modal img{image-rendering:pixelated;border-radius:0!important;box-shadow:0 4px 0 #11142a!important}
+#tutorial-modal{color:var(--ice)}.tutorial-intro,.tutorial-card-bubble .bubble{color:var(--ice)}.tutorial-intro-note{background:var(--well);border-left-color:var(--tan);border-radius:0;color:var(--ice)}
+.tutorial-card-bubble .bubble{background:var(--well);border:0;border-radius:0;font-size:15px}.tutorial-joker-frame{border-color:var(--tan);border-radius:0}.tutorial-joker-label{color:var(--tan);opacity:1}
+#tutorial-nav{border-color:#4a5496}#tutorial-prev-btn,#tutorial-next-btn{width:52px;height:44px;min-height:44px;padding:0 0 6px}
+.tutorial-dot{border-radius:0;background:#4a5496}.tutorial-dot.active{background:var(--tan)}
+#shop-bubble{border:0;border-radius:0;background:var(--tan);clip-path:var(--notch);box-shadow:inset 0 4px 0 #f0c48e,inset 0 -7px 0 var(--tan2)}
+#account-hint-bubble{border:0;border-radius:0;background:var(--tan);color:var(--night);box-shadow:inset 0 -5px 0 var(--tan2);padding-bottom:13px}
+#account-hint-bubble::after{display:none}#account-hint-bubble::before{border-bottom-color:var(--tan)}
+#online-join-btn{flex:1}#online-join-error:empty{display:none}
+/* Upright phone: the message gets the full width under the icons, so it never covers the opponent's hand. */
+@media(max-width:600px) and (min-height:481px){#status{min-height:36px}#log,#flag{position:relative;left:-82px}#log{width:calc(100vw - 28px);max-width:none;min-height:1.2em}#log span:first-child:not(:last-child){display:none}#top>div{width:0;flex:1;white-space:normal}#flag{width:max-content}}
+/* The bounce follows the switch in the settings, not the system setting. */
+#shop-bubble,#account-hint-bubble{animation:hint-bounce 1.6s ease-in-out infinite!important}body.still :is(#shop-bubble,#account-hint-bubble){animation:none!important}
+/* The page that plays every effect */
+#screen.low{justify-content:flex-end;padding:0 0 12px;pointer-events:none}#screen.low button{pointer-events:auto}
+.effects div{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:8px}.effects .vx{font-size:16px;min-width:56px;min-height:48px;padding:0 18px 8px}
+@media(orientation:portrait){.effects div:first-child{position:fixed;top:56px;left:72px;right:8px}.effects .vx{font-size:8px;min-width:96px;min-height:40px;padding:0 2px 8px;letter-spacing:0}.effects div+div .vx{font-size:16px;min-width:52px}}
+@media(orientation:landscape){.effects div{position:fixed;bottom:12px;left:12px;flex-direction:column}.effects div+div{left:auto;right:12px}}
+/* Room for the account hint above the name of the game on an upright phone */
+@media(max-width:600px) and (min-height:481px){#screen:has(#logo){padding-top:150px}}
+#account-hint-bubble{font:15px/1.25 var(--text);min-width:150px}
+@media(max-height:480px){#account-hint-bubble{font-size:13px;min-width:128px;padding:5px 6px 9px}}
+@media(max-width:600px){.foot{font-size:14px;white-space:nowrap}}
+/* Sizes that suit the two fonts: the block letters are only sharp at multiples of 8. */
+#lang-popup,#lang-popup button{font:20px/1.1 var(--text)}#settings-title{font:16px/1 var(--blocks);letter-spacing:0}#lang-popup button{padding:8px 12px}#lang-popup .flag{border-radius:0;shape-rendering:crispEdges}
+#shop-title,#personalize-title,#privacy-title,.tutorial-slide-title{font:24px/1.25 var(--blocks)!important;padding-right:44px}
+#shop-modal h3,#personalize-modal h3,#privacy-modal h3{font:16px/1.3 var(--blocks)!important}
+#account-pseudo-display{font:24px/1.2 var(--blocks)}#account-topscores-title{font:16px/1.3 var(--blocks)}
+#account-panel,#account-panel :is(.account-label,#account-elo-display,#account-stats,.topscore-row,#account-medals-count,.online-match-row,input,#account-error){font-size:19px}
+#account-consent-label,.online-match-row .row2{font-size:17px}.account-tab{font-size:19px}#account-panel button.secondary{font-size:20px;min-height:40px}#account-panel button.danger{font-size:18px}
+.shop-banner-btn{font:20px/1 var(--text)}.pwd-toggle canvas.px{width:20px;height:20px;vertical-align:0}#shop-modal canvas.px,#account-panel canvas.px,#account-bar canvas.px,#personalize-modal canvas.px{width:24px;height:24px;vertical-align:-6px}
+@media(max-width:600px){.grid.six{grid-template-columns:1fr 1fr;grid-auto-rows:auto}.grid.six>*{grid-column:1/-1}.grid.six>:nth-last-child(-n+2){grid-column:auto}.grid.six .vx:has(small){min-height:78px}#logo{height:110px}}
+#account-hint-bubble{font-size:16px!important}@media(max-height:480px){#account-hint-bubble{font-size:13px!important}}
+@media(max-width:600px){#turns{font-size:16px}}.pwd-field input{padding-right:32px!important;text-overflow:ellipsis}
+@media(max-width:600px){.vx small{font-size:18px}}
+/* A phone on its side: the rules and the deal button fit without scrolling. */
+@media(max-height:480px){.setup{gap:10px}.setup .side{gap:10px}.block{padding:10px 14px 14px}.block h2{font-size:16px;margin-bottom:8px}.block li{font-size:17px;line-height:1.15;margin-bottom:5px}.block li canvas.px{width:20px;height:20px;vertical-align:-5px}.setup .vx{min-height:52px}.vx:has(small){min-height:78px}.vx small{font-size:17px}}
+/* ---------- Panels as thick blocks, with the thin line of the cards ---------- */
+#lang-popup,#account-panel,#online-join-panel,#tutorial-modal,#privacy-modal,#shop-modal,#personalize-modal,.block{
+  background:var(--block) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='136' shape-rendering='crispEdges'%3E%3Crect x='16' y='24' width='8' height='8' fill='%23272d57'/%3E%3Crect x='24' y='32' width='8' height='8' fill='%23323a6c'/%3E%3Crect x='96' y='8' width='8' height='8' fill='%23272d57'/%3E%3Crect x='128' y='64' width='8' height='8' fill='%23323a6c'/%3E%3Crect x='56' y='88' width='8' height='8' fill='%23272d57'/%3E%3Crect x='64' y='88' width='8' height='8' fill='%23323a6c'/%3E%3Crect x='120' y='112' width='8' height='8' fill='%23272d57'/%3E%3Crect x='8' y='120' width='8' height='8' fill='%23323a6c'/%3E%3C/svg%3E");box-shadow:inset 0 4px 0 #4a5496,inset 0 -14px 0 #1f2549,inset 0 -16px 0 #171c3c,inset 8px 0 0 var(--block),inset -8px 0 0 var(--block),inset 0 10px 0 var(--block),inset 0 -22px 0 var(--block),inset 0 0 0 10px #4a5496}
+#shop-modal,#personalize-modal,#tutorial-modal,#privacy-modal{padding:30px 28px 42px}#account-panel{padding:22px 20px 36px;width:312px}#lang-popup{padding:18px 16px 32px}.block{padding:22px 24px 36px}#online-join-panel{padding:18px 18px 32px;width:300px}
+/* Wood = buy or go on, card face = put on, card back = take off. */
+#account-panel button.primary,#online-join-btn,.shop-banner-btn,#tutorial-prev-btn,#tutorial-next-btn{background:var(--tan) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='40' shape-rendering='crispEdges'%3E%3Crect x='8' y='8' width='8' height='8' fill='%23cd9259'/%3E%3Crect x='40' y='24' width='8' height='8' fill='%23e4b077'/%3E%3Crect x='72' y='8' width='8' height='8' fill='%23cd9259'/%3E%3Crect x='96' y='24' width='8' height='8' fill='%23e4b077'/%3E%3Crect x='56' y='0' width='8' height='8' fill='%23cd9259'/%3E%3C/svg%3E");color:#45220f;font:16px/1 var(--blocks);padding:4px 10px 14px;min-height:50px;
+  box-shadow:inset 0 3px 0 #f0c48e,inset 0 -10px 0 var(--tan2);transition:transform .08s steps(2)}
+.shop-banner-card .shop-banner-btn[data-look=own]{background:#cbdbfc url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='40' shape-rendering='crispEdges'%3E%3Crect x='8' y='8' width='8' height='8' fill='%23bdcef6'/%3E%3Crect x='40' y='24' width='8' height='8' fill='%23dce7ff'/%3E%3Crect x='72' y='8' width='8' height='8' fill='%23bdcef6'/%3E%3Crect x='96' y='24' width='8' height='8' fill='%23dce7ff'/%3E%3Crect x='56' y='0' width='8' height='8' fill='%23bdcef6'/%3E%3C/svg%3E");color:#37439b;box-shadow:inset 0 3px 0 #fff,inset 0 -10px 0 var(--blue)}
+.shop-banner-card .shop-banner-btn.equipped,#account-panel button.secondary{background:var(--blue) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='40' shape-rendering='crispEdges'%3E%3Crect x='8' y='8' width='8' height='8' fill='%235063d5'/%3E%3Crect x='40' y='24' width='8' height='8' fill='%236779ea'/%3E%3Crect x='72' y='8' width='8' height='8' fill='%235063d5'/%3E%3Crect x='96' y='24' width='8' height='8' fill='%236779ea'/%3E%3Crect x='56' y='0' width='8' height='8' fill='%235063d5'/%3E%3C/svg%3E");color:#fff;box-shadow:inset 0 3px 0 #8d9bf0,inset 0 -10px 0 var(--blue2);clip-path:var(--notch);font:16px/1 var(--blocks);min-height:50px;padding:4px 10px 14px}
+.shop-banner-btn:disabled,#account-panel button:disabled{background:#333a68!important;color:#98a3d3!important;box-shadow:inset 0 3px 0 #454e86,inset 0 -10px 0 #232849!important;opacity:1!important}
+@media(hover:hover){:is(.shop-banner-btn,#account-panel button.primary,#account-panel button.secondary,#online-join-btn,#tutorial-prev-btn,#tutorial-next-btn):hover:not(:disabled){transform:translateY(-3px)}}
+:is(.shop-banner-btn,#account-panel button.primary,#account-panel button.secondary,#online-join-btn,#tutorial-prev-btn,#tutorial-next-btn):active:not(:disabled){transform:translateY(3px)}
+.shop-banner-card{background:var(--well);box-shadow:inset 0 4px 0 #151938,inset 0 -4px 0 #3c4580;padding:16px 12px 18px;gap:8px;justify-content:space-between}
+.shop-banner-card:has(.equipped){background:#2b3a78;box-shadow:inset 0 0 0 4px var(--blue)}
+.shop-banner-preview:not(:has(img)){clip-path:var(--notch);padding:8px 14px 10px;font-size:22px}.shop-banner-preview img{width:80px;height:110px}
+.shop-banner-price{font-size:20px;color:var(--ice)}#shop-currency{font-size:24px}#shop-guest-msg,#shop-msg,.shop-soon,#personalize-empty-msg{font-size:20px}
+.tutorial-mini-card,#tutorial-modal img{image-rendering:pixelated}
+@media(max-height:480px){.block{padding:12px 16px 22px;box-shadow:inset 0 4px 0 #4a5496,inset 0 -10px 0 #1f2549}.setup{gap:8px}#shop-modal,#personalize-modal,#tutorial-modal,#privacy-modal{padding-top:22px;max-height:94vh}}
