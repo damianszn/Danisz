@@ -3,8 +3,8 @@
 --notch:polygon(0 6px,6px 6px,6px 0,calc(100% - 6px) 0,calc(100% - 6px) 6px,100% 6px,100% calc(100% - 6px),calc(100% - 6px) calc(100% - 6px),calc(100% - 6px) 100%,6px 100%,6px calc(100% - 6px),0 calc(100% - 6px))}
 html,body{margin:0;height:100%;background:var(--night);color:var(--ice);color-scheme:dark;overflow:hidden;font:20px/1.3 VT323,ui-monospace,monospace}
 [hidden]{display:none!important}
-#game-container{position:fixed;inset:0}
-#game-container canvas{position:absolute;inset:0;touch-action:none;outline-offset:-6px}
+#game-container{position:fixed;inset:0;overflow:hidden}
+#game-container canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline-offset:-6px}
 canvas:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:-5px}
 
 .vx,#account-panel button.primary,#online-join-btn,.shop-banner-btn,#tutorial-prev-btn,#tutorial-next-btn{
@@ -107,3 +107,5 @@ table.ranks td:first-child{width:34px;text-align:center}table.ranks :is(td,th):l
 #account-hint-bubble{border:0;border-radius:0;background:var(--tan);color:var(--night);box-shadow:inset 0 -5px 0 var(--tan2);padding-bottom:13px}
 #account-hint-bubble::after{display:none}#account-hint-bubble::before{border-bottom-color:var(--tan)}
 #online-join-btn{flex:1}#online-join-error:empty{display:none}
+/* Upright phone: the message gets the full width under the icons, so it never covers the opponent's hand. */
+@media(max-width:600px) and (min-height:481px){#status{min-height:36px}#log,#flag{position:relative;left:-82px}#log{width:calc(100vw - 28px);max-width:none;min-height:1.2em}#log span:first-child:not(:last-child){display:none}#top>div{width:0;flex:1;white-space:normal}#flag{width:max-content}}

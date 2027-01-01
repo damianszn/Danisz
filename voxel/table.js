@@ -14,6 +14,8 @@ try{R=new THREE.WebGLRenderer({antialias:true})}catch(e){const n=document.create
   n.innerHTML='<p>This browser could not start 3D, so the voxel version cannot be shown.</p><a href="index.html">Play the classic version</a>';document.body.appendChild(n);throw e}
 R.setPixelRatio(Math.min(devicePixelRatio,2));R.setClearColor(0x1b1f3a);R.autoClear=false;
 R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.shadowMap.autoUpdate=false;
+// The size the table is really shown at. Phone browsers can report a wrong window size while they open.
+let VW=innerWidth,VH=innerHeight;
 const el=R.domElement;el.setAttribute('role','application');
 el.setAttribute('aria-label','Card table. Left and right arrows choose a card, Enter selects it, P plays, T takes the pile.');
 $('game-container').appendChild(el);
@@ -229,7 +231,7 @@ function ui(){
 const pin=new V3();
 function counts(){
   if(!playing)return;const v=seen||gameState,hide=mode()==='nightmare',n=(id,val,x,y,z)=>{const e=$(id);e.hidden=val===null||!!gameState.winner||!gameState.turn;if(e.hidden)return;e.textContent=val;pin.set(x,y,z).project(C);
-    e.style.transform=`translate(${((pin.x+1)/2*innerWidth).toFixed(1)}px,${((1-pin.y)/2*innerHeight).toFixed(1)}px) translate(-50%,-50%)`};
+    e.style.transform=`translate(${((pin.x+1)/2*VW).toFixed(1)}px,${((1-pin.y)/2*VH).toFixed(1)}px) translate(-50%,-50%)`};
   n('nDeck',v.deck.length||null,DX,v.deck.length*PITCH+4,Z.mid+62);n('nPile',hide||!v.pile.length?null:v.pile.length,0,v.pile.length*PITCH+4,Z.mid+62);
   n('nCut',v.discardOut.length?t('cutCount',{n:v.discardOut.length}):null,-DX,v.discardOut.length*PITCH*.8+4,Z.mid+62);
   const who=role&&net.name;let name=v.ai.hand.length&&!hide?String(v.ai.hand.length):null;
@@ -332,7 +334,7 @@ function take(){
 }
 $('play').onclick=()=>{sfxClick();play()};$('take').onclick=()=>{sfxClick();take()};
 const ray=new THREE.Raycaster(),pt=new THREE.Vector2();
-function aim(e){pt.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);ray.setFromCamera(pt,C)}
+function aim(e){pt.set(e.clientX/VW*2-1,1-e.clientY/VH*2);ray.setFromCamera(pt,C)}
 function under(e){aim(e);const list=[...gameState.player.hand,...gameState.player.faceUp,...gameState.player.faceDown,...gameState.pile.slice(-1)].map(c=>cards.get(c.id).body);
   const h=ray.intersectObjects(list)[0];if(!h)return null;const id=h.object.userData.u.id;return[...gameState.player.hand,...gameState.player.faceUp,...gameState.player.faceDown,...gameState.pile].find(c=>c.id===id)}
 let drag=null;const plane=new THREE.Plane(),spot=new V3();
@@ -377,9 +379,9 @@ function look(){
   const z=fit.tz*e;C.position.set(Math.sin(a)*Math.cos(p)*d,Math.sin(p)*d,z+Math.cos(a)*Math.cos(p)*d);C.lookAt(0,0,z);C.updateMatrixWorld(true);
 }
 function size(){
-  const w=innerWidth,h=innerHeight,portrait=w/h<.85;if(!board||portrait!==P)setTable(portrait);
-  R.setSize(w,h);C.aspect=w/h;
-  const low=h<=480,ph=P?1.12:.98,top=low?14:P?104:64,bot=low?8:78,side=low?150:10;tilt=ph*.93;
+  const b=$('game-container').getBoundingClientRect(),w=VW=Math.round(b.width)||innerWidth,h=VH=Math.round(b.height)||innerHeight,portrait=w/h<.85;if(!board||portrait!==P)setTable(portrait);
+  R.setSize(w,h,false);C.aspect=w/h;
+  const low=h<=480,ph=P?1.12:.98,top=low?14:P?132:64,bot=low?8:78,side=low?150:10;tilt=ph*.93;
   const pts=[];for(const x of[-1,1])pts.push([x*HX,8,-HZ],[x*HX,-20,HZ],[x*HX*.8,90,-240],[x*(HX-22),0,300],[x*(HX-22),60,300]);
   let d=1200;tx=0;tz=0;const v=new V3();C.updateProjectionMatrix();
   for(let i=0;i<40;i++){
@@ -407,7 +409,7 @@ function placeLogo(){const e=$('logo');logoBox=e?e.getBoundingClientRect():null;
 function drawLogo(){
   const b=logoBox,t=(now-logoAt)/1000;
   letters.forEach((g,i)=>{const q=still?1:clamp((t-i*.09)/.5),w=still?0:t;g.position.y=(1-smooth(q))*7+Math.sin(w*1.7+i*.7)*.18*q;g.rotation.set(Math.sin(w*.9+i)*.05-.1,Math.sin(w*.8+i*.5)*.22,0);g.scale.setScalar(Math.max(.001,smooth(q)))});
-  R.clearDepth();R.setViewport(b.left,innerHeight-b.bottom,b.width,b.height);R.render(LS,LC);R.setViewport(0,0,innerWidth,innerHeight);
+  R.clearDepth();R.setViewport(b.left,VH-b.bottom,b.width,b.height);R.render(LS,LC);R.setViewport(0,0,VW,VH);
 }
 
 /* ---------- Start ---------- */
@@ -473,6 +475,7 @@ function tick(n){
 requestAnimationFrame(function loop(n){tick(n);requestAnimationFrame(loop)});
 setInterval(()=>{if(document.hidden)tick(performance.now())},250); // keep a match between two people going in a background tab
 size();
+new ResizeObserver(()=>{const b=$('game-container').getBoundingClientRect();if(Math.round(b.width)!==VW||Math.round(b.height)!==VH)game?game.scale.resize():size()}).observe($('game-container'));
 const api={enter,leave,showToast,refresh(){if(playing){show(snap());ui()}},resize:size,logo(){const had=logoBox;placeLogo();if(!had)logoAt=now},noLogo(){logoBox=null;dirty=true},
   get busy(){return busy},get playing(){return playing},get role(){return role},get hand(){return hand},get net(){return net},cards,pick,play,take,restart};
 return api;

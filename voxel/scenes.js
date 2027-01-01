@@ -25,7 +25,7 @@ S.menu={
       <div class="foot"><button type="button" data-go="priv">Hugin Corp™</button><span>${esc(t('lastUpdateLabel'))} ${LAST_UPDATE}</span></div>`);
     clickers.set('priv',()=>window.__openPrivacyPolicy&&window.__openPrivacyPolicy());
     Table.logo();const r=document.getElementById('logo').getBoundingClientRect();
-    if(window.__setAccountHintAvail)window.__setAccountHintAvail(r.right,innerWidth);if(window.__setShopBubblePos)window.__setShopBubblePos(r.left,innerWidth);
+    if(window.__setAccountHintAvail)window.__setAccountHintAvail(r.right,screen.clientWidth);if(window.__setShopBubblePos)window.__setShopBubblePos(r.left,screen.clientWidth);
   }
 };
 S.difficulty={
