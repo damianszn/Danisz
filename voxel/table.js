@@ -55,19 +55,11 @@ function setTable(portrait){
 
 /* ---------- The cards: pixels become voxels, with the ink standing above the paper ---------- */
 const PAPER=.9,INK=2.4,tones=new Map(),tone=c=>{if(!tones.has(c))tones.set(c,new THREE.Color(c));return tones.get(c)};
-// Reads a card drawing. The most common colour is the paper, everything that differs from it is ink and stands higher.
-function pixels(img){
-  const cv=document.createElement('canvas');cv.width=80;cv.height=110;const g=cv.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(img,0,0,80,110);
-  const d=g.getImageData(0,0,80,110).data,c=new Int32Array(8800).fill(-1),ink=new Uint8Array(8800),count=new Map(),soft=v=>Math.min(255,Math.round(v/20)*20);
-  const felt=[46,73,40],near=(a,b)=>Math.abs((a>>16)-(b>>16))+Math.abs((a>>8&255)-(b>>8&255))+Math.abs((a&255)-(b&255));
-  for(let i=0;i<8800;i++){const a=d[i*4+3]/255;if(a<.12)continue;
-    const q=[0,1,2].map(n=>d[i*4+n]*a+felt[n]*(1-a)),v=a<.98?q.map(soft):q.map(Math.round);c[i]=v[0]<<16|v[1]<<8|v[2];if(a>=.98)count.set(c[i],(count.get(c[i])||0)+1)}
-  const all=[...count].sort((a,b)=>b[1]-a[1]),paper=all.length?all[0][0]:-1;
-  // a drawing with hundreds of nearly equal colours is brought back to its main ones, so that voxels can share faces
-  const main=all.slice(0,24).map(q=>q[0]),snapTo=new Map();
-  if(all.length>40)for(const[v]of all)snapTo.set(v,main.reduce((a,b)=>near(v,b)<near(v,a)?b:a));
-  for(let i=0;i<8800;i++){if(c[i]<0)continue;const solid=d[i*4+3]>=250;if(solid&&snapTo.size)c[i]=snapTo.get(c[i]);ink[i]=solid&&near(c[i],paper)>110?1:0}
-  return{c,ink,paper:paper<0?0xcbdbfc:paper};
+// Unpacks a drawing made by tools/build.py. Ink stands higher than the paper.
+function pixels([paper,pal,runs]){
+  const c=new Int32Array(8800).fill(-1),ink=new Uint8Array(8800);let i=0;
+  for(const m of runs.matchAll(/([^0-9])([0-9]*)/g)){const n=+(m[2]||1);if(m[1]!=='.'){const v=pal[m[1].charCodeAt(0)-65];c.fill(v>>1,i,i+n);ink.fill(v&1,i,i+n)}i+=n}
+  return{c,ink,paper};
 }
 // Neighbouring voxels of one height and colour share a face, so 52 cards stay light enough for a phone.
 function faceGeo({c:C0,ink,paper}){
@@ -99,15 +91,17 @@ function faceGeo({c:C0,ink,paper}){
   g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
   g.setIndex(idx);g.userData.paper=paper??0xcbdbfc;return g;
 }
-const geos=new Map(),getGeo=path=>{if(!geos.has(path))geos.set(path,new Promise(ok=>{const im=new Image();
-  im.onload=()=>ok(faceGeo(pixels(im)));im.onerror=()=>{geos.delete(path);ok(path.includes('/decks/')?getGeo('assets/cards/'+path.split('/').pop()):faceGeo({c:new Int32Array(8800).fill(0xcbdbfc),ink:new Uint8Array(8800)}))};im.src=path}));return geos.get(path)};
-// The same files as in the game: one drawing per rank, or one per rank and suit for decks from the shop.
-let faces=null,deckNow;
+// The default deck is part of the page. A deck from the shop is one file; if it does not arrive in time, the default one is used.
+let faces=null,deckNow;const sets=new Map(),pack=(d,key)=>{const geo={};for(const k in d)geo[k]=faceGeo(pixels(d[k]));
+  const out={back:geo.back};for(const r of RANKS)for(const s of SUITS)out[r+s]=geo[key(r,s)];return out};
 async function loadDeck(id){
   if(id&&!getCardDeck(id))id=null;if(faces&&deckNow===id)return;
-  const out={},dir=id?`assets/cards/decks/${id}/`:'assets/cards/',jobs=[getGeo(dir+'back.png').then(g=>out.back=g)];
-  for(const r of RANKS)for(const s of SUITS)jobs.push(getGeo(dir+(id?SUIT_LETTER[s]+'/':'')+RANK_TO_FILE[r]).then(g=>out[r+s]=g));
-  await Promise.all(jobs);faces=out;deckNow=id;slab.forEach((m,i)=>m.color.set(out['5'+SUITS[0]].userData.paper).multiplyScalar(i?.87:1));
+  if(id&&!sets.has(id))try{
+    const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),5000),f=await fetch(`voxel/decks/${id}.json`,{signal:stop.signal});
+    if(!f.ok)throw new Error(f.status);const d=await f.json();clearTimeout(timer);sets.set(id,pack(d,(r,s)=>r+SUIT_LETTER[s]));
+  }catch(e){console.warn('[Danisz] deck not loaded',id,e);id=null}
+  if(!id&&!sets.has(id))sets.set(id,pack(DEFAULT_DECK,r=>r));
+  faces=sets.get(id);deckNow=id;slab.forEach((m,i)=>m.color.set(faces['5'+SUITS[0]].userData.paper).multiplyScalar(i?.87:1));
 }
 const lit=new THREE.MeshLambertMaterial({vertexColors:true}),dim=new THREE.MeshLambertMaterial({vertexColors:true,color:0x8088a0});
 const slab=[0xcbdbfc,0xb4c6ee].map(c=>new THREE.MeshLambertMaterial({color:c}));
@@ -391,7 +385,7 @@ function size(){
     tz+=((ay0+ay1)/2-(y0+y1)/2)*d*Math.tan(Math.PI/12)*.8;
     d*=1+(Math.max(x1/ax,(y1-y0)/(ay1-ay0))-1)*.7;
   }
-  fit={d,ph,tz};if(playing){show(snap());ui()}else if(cards.size)decorate();look();placeLogo();dirty=shade=true;
+  fit={d,ph,tz};if(playing){if(cards.size)show(snap());ui()}else if(cards.size)decorate();look();placeLogo();dirty=shade=true;
 }
 
 /* ---------- The name of the game, in blocks ---------- */
@@ -476,7 +470,7 @@ requestAnimationFrame(function loop(n){tick(n);requestAnimationFrame(loop)});
 setInterval(()=>{if(document.hidden)tick(performance.now())},250); // keep a match between two people going in a background tab
 size();
 new ResizeObserver(()=>{const b=$('game-container').getBoundingClientRect();if(Math.round(b.width)!==VW||Math.round(b.height)!==VH)game?game.scale.resize():size()}).observe($('game-container'));
-const api={enter,leave,showToast,refresh(){if(playing){show(snap());ui()}},resize:size,logo(){const had=logoBox;placeLogo();if(!had)logoAt=now},noLogo(){logoBox=null;dirty=true},
+const api={enter,leave,showToast,refresh(){if(playing){if(cards.size)show(snap());ui()}},resize:size,logo(){const had=logoBox;placeLogo();if(!had)logoAt=now},noLogo(){logoBox=null;dirty=true},
   get busy(){return busy},get playing(){return playing},get role(){return role},get hand(){return hand},get net(){return net},cards,pick,play,take,restart};
 return api;
 })();
