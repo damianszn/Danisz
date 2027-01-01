@@ -1,7 +1,10 @@
 // The voxel table. It shows the state that the rules keep, and never decides a rule itself.
 // It uses the game's own rules, texts and sounds from the page, and DaniszOnline for matches between two people.
 const Table=(()=>{
-const $=id=>document.getElementById(id),still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $=id=>document.getElementById(id);
+// Animations play on every computer, also where Windows has "Animation effects" off. The switch in the settings stops them.
+let still=false;try{still=localStorage.getItem('danisz_voxel_still')==='1'}catch(e){}
+document.body.classList.toggle('still',still);
 const hud=document.createElement('div');hud.id='hud';hud.hidden=true;
 hud.innerHTML=`<div id="top"><div><p id="status" role="status"></p><p id="log"></p><p id="flag" hidden></p></div><span id="turns"></span></div>
 <span class="n" id="nDeck" hidden></span><span class="n" id="nPile" hidden></span><span class="n" id="nCut" hidden></span><span class="n" id="nAi" hidden></span>
@@ -477,7 +480,8 @@ requestAnimationFrame(function loop(n){tick(n);requestAnimationFrame(loop)});
 setInterval(()=>{if(document.hidden)tick(performance.now())},250); // keep a match between two people going in a background tab
 size();
 new ResizeObserver(()=>{const b=$('game-container').getBoundingClientRect();if(Math.round(b.width)!==VW||Math.round(b.height)!==VH)game?game.scale.resize():size()}).observe($('game-container'));
-const api={enter,leave,showToast,refresh(){if(playing){if(cards.size)show(snap());ui()}},resize:size,logo(){const had=logoBox;placeLogo();if(!had)logoAt=now},noLogo(){logoBox=null;dirty=true},
+function setStill(v){still=v;document.body.classList.toggle('still',v);try{localStorage.setItem('danisz_voxel_still',v?'1':'0')}catch(e){}logoAt=now-9000;look();dirty=true}
+const api={enter,leave,get still(){return still},setStill,showToast,refresh(){if(playing){if(cards.size)show(snap());ui()}},resize:size,logo(){const had=logoBox;placeLogo();if(!had)logoAt=now},noLogo(){logoBox=null;dirty=true},
   get busy(){return busy},get playing(){return playing},get role(){return role},get hand(){return hand},get net(){return net},cards,pick,play,take,restart,resolve};
 return api;
 })();

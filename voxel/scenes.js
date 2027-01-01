@@ -131,5 +131,12 @@ game={
   }
 };
 // The panels are set up further down the page, so the first screen waits for them.
-addEventListener('DOMContentLoaded',()=>{Table.leave();game.scene.start('menu');if(document.fonts)document.fonts.ready.then(()=>game.scale.resize())});
+// A switch for the animations, next to the one for sound.
+const MOTION={fr:'Animations',en:'Animations',nl:'Animaties',pl:'Animacje'};
+function motionSwitch(){
+  const b=document.createElement('button'),show=()=>{b.innerHTML=`<span class="sfx-icon">${Table.still?'⏸':'▶'}</span><span>${MOTION[lang]||MOTION.en}</span>`;b.setAttribute('aria-pressed',String(!Table.still))};
+  b.id='motion-toggle-btn';b.type='button';document.getElementById('sfx-toggle-btn').after(b);b.onclick=()=>{Table.setStill(!Table.still);show()};
+  const was=window.__applyLang;window.__applyLang=l=>{was(l);show()};show();
+}
+addEventListener('DOMContentLoaded',()=>{motionSwitch();Table.leave();game.scene.start('menu');if(document.fonts)document.fonts.ready.then(()=>game.scale.resize())});
 }
