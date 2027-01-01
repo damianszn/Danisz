@@ -32,6 +32,9 @@ left=set(re.findall(r'Phaser\.(?!js)[A-Z]\w*(?:\.\w+)*',re.sub(r'(?m)^\s*//.*$',
 assert not left and 'extends Phaser' not in s,left
 # The rules and the shop show the cards with the redrawn ranks as well (made at the end of this file).
 s,n=re.subn(r'''(src ?= ?["'])assets/cards/(\d[\w-]*\.png)''',r'\1voxel/cards/\2',s);assert n>15,n
+# "Last update" on the home screen is the day of the build, in Belgium.
+import datetime,zoneinfo
+s,n=re.subn(r'const LAST_UPDATE = "[^"]*"','const LAST_UPDATE = "'+datetime.datetime.now(zoneinfo.ZoneInfo('Europe/Brussels')).strftime('%d/%m/%Y')+'"',s);assert n==1,n
 open(R+'voxel/index.html','w',encoding='utf-8').write(s)
 print('voxel/index.html',s.count('\n'),'lines')
 if '--release' in sys.argv:
