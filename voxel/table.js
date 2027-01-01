@@ -7,7 +7,7 @@ let still=false;try{still=localStorage.getItem('danisz_voxel_still')==='1'}catch
 document.body.classList.toggle('still',still);
 const hud=document.createElement('div');hud.id='hud';hud.hidden=true;
 hud.innerHTML=`<div id="top"><div><p id="status" role="status"></p><p id="log"></p><p id="flag" hidden></p></div><span id="turns"></span></div>
-<span class="n" id="nDeck" hidden></span><span class="n" id="nPile" hidden></span><span class="n" id="nCut" hidden></span><span class="n" id="nAi" hidden></span>
+<span class="n" id="nDeck" hidden></span><span class="n" id="nPile" hidden></span><span class="n" id="nCut" hidden></span><span class="n" id="nAi" hidden></span><span class="n" id="nClock" role="timer" hidden></span>
 <div id="keys"><button id="take" class="vx blue" type="button" hidden></button><button id="play" class="vx main" type="button" hidden></button></div>
 <section id="end" hidden><h1 id="endWord" data-vt="win"></h1><p id="endTurns" data-vt="ice"></p><div><button id="again" class="vx main" type="button"></button><button id="leave" class="vx blue" type="button"></button></div></section>
 <div id="toast" role="alert" hidden></div>`;
@@ -164,11 +164,12 @@ function poses(v){
     st.faceDown.forEach(c=>{const covered=st.faceUp.some(f=>f.slot===c.slot);put(c,lie((c.slot-1)*SX-(covered?4:0),0,z-(covered?3:0),0,show&&!covered,true,LAID))});
     st.faceUp.forEach(c=>{const sel=w==='player'&&isSel(c);put(c,lie((c.slot-1)*SX+3,PITCH*LAID+(sel?16:0),z+3-(sel?6:0),0,true,true,LAID))});
   }
+  const rest=playing&&!v.winner&&gameState.turn==='ai'?(P?-7:-14):0; // the hand sinks a little while the other one plays
   const mine=mode()==='easy'?sortHandDisplay(v.player.hand):v.player.hand;hand=mine;
   const per=P?11:20,N=mine.length,rows=Math.max(1,Math.ceil(N/per)),max=2*HX-(P?124:150),up=new V3(0,Math.cos(tilt),-Math.sin(tilt)),out=new V3(0,Math.sin(tilt),Math.cos(tilt));
   mine.forEach((c,i)=>{const r=Math.floor(i/per),len=Math.min(per,N-r*per),q=i-r*per,sp=Math.min(P?84:88,len>1?max/(len-1):0);
     // cards overlap towards the right, and a second row stands behind the first
-    const lift=(isSel(c)?20:0)+(cur===i&&keys?8:0),back=(rows-1-r),e=out.clone().multiplyScalar(q*2.5-back*56).addScaledVector(up,lift+back*40);
+    const lift=rest+(isSel(c)?20:0)+(cur===i&&keys?8:0),back=(rows-1-r),e=out.clone().multiplyScalar(q*2.5-back*56).addScaledVector(up,lift+back*40);
     put(c,{p:new V3((q-(len-1)/2)*sp+e.x,46+e.y,262+e.z),q:turn(-tilt,0,false),s:1,full:true})});
   const an=v.ai.hand.length,as=Math.min(40,an>1?(HX*1.25)/(an-1):0);
   v.ai.hand.forEach((c,i)=>put(c,{p:new V3((i-(an-1)/2)*as,38,-232+i*2.5*.7),q:turn(-.6,(an>1?(i/(an-1)-.5):0)*-.22,true),s:.72,full:true}));
@@ -309,6 +310,70 @@ function strike(who,cs,war){
   else if(acts==='8')then(()=>wall(who==='player'?-70:62,Math.min(6,3+cs.length)));
 }
 
+/* ---------- One minute for a turn, in ranked matches and in Nightmare ---------- */
+const MINUTE=60000,timed=()=>playing&&(role?!!net&&net.ranked:difficulty==='nightmare');
+const glassG=new THREE.Group(),turnG=new THREE.Group(),BULB=[22,22,19,14,8],STEP=5.2;glassG.visible=false;turnG.add(glassG);S.add(turnG);
+const sand=new THREE.InstancedMesh(box,new THREE.MeshBasicMaterial(),12),pane=new THREE.MeshLambertMaterial({color:0xcbdbfc,transparent:true,opacity:.26,depthWrite:false});
+{const w=[];for(const y of[-1,1])w.push({x:0,y:y*31,z:0,w:34,h:6,d:34,c:'#8f563b'},{x:0,y:y*27.4,z:0,w:28,h:1.6,d:28,c:'#d9a066'});for(const x of[-14,14])for(const z of[-14,14])w.push({x,y:0,z,w:3,h:56,d:3,c:'#70413a'});glassG.add(build(w,true),sand);
+  for(const d of[-1,1])BULB.forEach((b,i)=>{const m=new THREE.Mesh(box,pane);m.scale.set(b+2,STEP,b+2);m.position.y=d*(26.6-(i+.5)*STEP);glassG.add(m)});
+  sand.frustumCulled=false;sand.setColorAt(0,k.set('#fff'))}
+const VOL=BULB.reduce((a,b)=>a+b*b,0);
+let clock=null,sandAt=-1,lastTick=0,glassZ=0,glassFrom=0,flipT=-1e9;
+// Sand left in the top, from 1 to 0. The top empties from above, the bottom fills from below.
+function pour(f,run){
+  const c=f<1/6?'#d95763':'#f0c060';let n=0;const put=(y,w,h)=>{if(h<.05)return;o.position.set(0,y,0);o.scale.set(w,h,w);o.updateMatrix();sand.setMatrixAt(n,o.matrix);sand.setColorAt(n++,k.set(c))};
+  let v=f*VOL;for(let i=4;i>=0;i--){const a=BULB[i]*BULB[i],h=clamp(v/a)*STEP;put(26.6-(i+1)*STEP+h/2,BULB[i]-1,h);v-=a}
+  v=(1-f)*VOL;let top=-26.6;BULB.forEach((b,i)=>{const h=clamp(v/(b*b))*STEP;put(-26.6+i*STEP+h/2,b-1,h);if(h>0)top=-26.6+i*STEP+h;v-=b*b});
+  if(run&&f>0)put((top+1)/2,1.8,1-top);
+  sand.count=n;sand.instanceMatrix.needsUpdate=sand.instanceColor.needsUpdate=true;dirty=true;
+}
+function startClock(){
+  clock=null;if(!timed()||gameState.winner||!gameState.turn)return;const who=gameState.turn;if(!role&&who==='ai')return;
+  // The host also watches over a guest who has gone away, a few seconds later so a last-second move still counts.
+  clock={who,end:now+MINUTE,fire:now+MINUTE+(who==='ai'?4000:0)};lastTick=10;sandAt=-1;
+  glassZ=Z[who==='player'?'me':'ai']-10;glassFrom=turnG.position.z||glassZ;flipT=now;
+}
+// The time is up: the lowest normal card that fits is played, or the pile is taken.
+function forced(who){
+  const p=gameState[who],z=getActiveZoneCards(p);if(z.zone==='done')return null;
+  if(z.zone==='faceDown')return{kind:'faceDown',cardId:z.cards[0].id};
+  const c=z.cards.filter(c=>canPlayGroup(gameState,c.rank)).sort((a,b)=>isSpecial(a.rank)-isSpecial(b.rank)||RANK_VALUE[a.rank]-RANK_VALUE[b.rank])[0];
+  if(c)return{kind:'play',cardIds:[c.id]};
+  return z.zone==='faceUp'?{kind:'takeFaceUp',cardId:z.cards[0].id}:{kind:'take'};
+}
+function timeUp(){
+  const who=clock.who;if(busy||sending||(who==='ai'&&role!=='host'))return;const m=forced(who);if(!m)return;clock.fire=now+6000;
+  if(who==='ai'){act('ai',()=>resolve(gameState,m));return}
+  if(drag){drag=null}selected=[];groupId=null;choosing=false;toast('timeUp');
+  const all=[...gameState.player.hand,...gameState.player.faceUp,...gameState.player.faceDown],c=all.find(c=>c.id===(m.cardId||(m.cardIds||[])[0]));
+  if(role==='guest')return offer(m,m.kind==='play'?[c]:undefined);
+  act('player',()=>m.kind==='play'?playGroup(gameState,'player',[c]):m.kind==='faceDown'?tryFaceDownCard(gameState,'player',c):forceTakePile(gameState,'player',m.kind==='takeFaceUp'?c:undefined));
+}
+function runClock(){
+  const on=timed()&&!gameState.winner&&!!gameState.turn;if(glassG.visible!==on){glassG.visible=on;dirty=shade=true}
+  const e=$('nClock');if(!on||!clock){if(!e.hidden){e.hidden=true;dirty=true}if(!on)clock=null;return}
+  const left=Math.max(0,clock.end-now),sec=Math.ceil(left/1000),x=-(HX-(P?28:42)),q=clamp((now-flipT)/620);
+  if(turnG.userData.q!==q||turnG.position.x!==x){turnG.userData.q=q;turnG.position.set(x,(P?30:38)+(still?0:Math.sin(Math.PI*q)*26),glassFrom+(glassZ-glassFrom)*(still?1:smooth(q)));glassG.rotation.z=still?0:Math.PI*(1-smooth(q));turnG.scale.setScalar(P?.9:1.2);turnG.rotation.x=-tilt*.85; // it leans back, so you see it from the front
+    dirty=shade=true}
+  const f=left/MINUTE,mark=Math.ceil(f*240);if(mark!==sandAt){sandAt=mark;pour(f,left>0)}
+  if(e.dataset.s!==sec+''){e.dataset.s=sec;e.textContent=sec;e.classList.toggle('hurry',sec<=10)}
+  if(e.hidden||dirty){e.hidden=false;pin.set(x,0,turnG.position.z+(P?46:56)).project(C);e.style.transform=`translate(${((pin.x+1)/2*VW).toFixed(1)}px,${((1-pin.y)/2*VH).toFixed(1)}px) translate(-50%,-50%)`}
+  if(clock.who==='player'&&sec<=10&&sec<lastTick+1&&sec>0){lastTick=sec-1;try{sfxTone(sec<=3?880:660,.05,'square',0,.035)}catch(e){}}
+  if(now>=clock.fire)timeUp();
+}
+
+/* ---------- Whose turn it is: a strip of light on the wooden edge, on the side of the one who plays ---------- */
+const edges={player:[],ai:[]},lightNow={player:0,ai:0};
+for(const w of['player','ai'])for(let i=-9;i<=9;i++){const m=new THREE.Mesh(box,new THREE.MeshBasicMaterial({color:w==='player'?'#ffd060':'#8f9fe0'}));m.userData.i=Math.abs(i);m.userData.x=i;m.visible=false;S.add(m);edges[w].push(m)}
+let turnT=0;
+function turnLight(){
+  const dt=Math.min(100,now-turnT);turnT=now;
+  for(const w of['player','ai']){const to=playing&&!gameState.winner&&gameState.turn===w?1:0,v=lightNow[w];if(v===to&&!(to&&edges[w].hx!==HX))continue;edges[w].hx=HX;
+    lightNow[w]=still?to:to?Math.min(1,v+dt/420):Math.max(0,v-dt/220);dirty=true;
+    // it spreads from the middle, block by block
+    for(const m of edges[w]){const q=clamp(lightNow[w]*1.9-m.userData.i/10);m.visible=q>0;m.position.set(m.userData.x*HX/9.8,9.6,w==='player'?HZ-3:3-HZ);m.scale.set(HX/9.8-3,2.6*q,6*q)}}
+}
+
 /* ---------- From the rules to the table ---------- */
 let role=null,net=null,playing=false,showing=false,sending=0,optimistic=null,queue=[],nextMove=null;
 let hand=[],groupId=null,choosing=false,busy=false,cur=0,keys=false,seen=null,run=0;
@@ -383,6 +448,7 @@ function sample(id){
 }
 // Shows one resolved move. `landed` holds cards that already flew to the pile before the other side confirmed them.
 async function animate(who,res,before,id,landed){
+  clock=null;
   selected=[];groupId=null;choosing=false;$('play').disabled=$('take').disabled=true;sounded=false;
   if(res.tookPile){
     if(res.fromZone==='faceDown'&&res.card){ // turn the blind card over and leave time to read it
@@ -407,7 +473,7 @@ async function act(who,fn){
 }
 // After every move: show the result, then take whatever arrived meanwhile, or let the computer play.
 function settle(id){
-  busy=false;cur=Math.min(cur,Math.max(0,hand.length-1));show(snap());warNow=seen.war;
+  busy=false;startClock();cur=Math.min(cur,Math.max(0,hand.length-1));show(snap());warNow=seen.war;
   if(gameState.winner)maybeReportMatchResult(api,role,net&&net.lobbyId,net&&net.ranked);
   ui();
   if(role==='guest'){if(queue.length)apply(queue.shift());return}
@@ -574,7 +640,7 @@ function fill(list){
 }
 const stack=(i,x=DX)=>lie(x+(rnd(i,3)-.5)*2.4,i*PITCH,Z.mid+(rnd(i,7)-.5)*2.4,0,false,true);
 async function deal(id){
-  busy=true;warNow=0;selected=[];groupId=null;choosing=false;drag=null;noteUntil=0;$('again').disabled=false;
+  busy=true;clock=null;warNow=0;selected=[];groupId=null;choosing=false;drag=null;noteUntil=0;$('again').disabled=false;
   const all=everyCard(gameState);fill(all);sfxShuffle(8);ui();
   let end=0;all.forEach((c,i)=>{end=Math.max(end,go(cards.get(c.id),stack(i),{delay:i*5,dur:380,arc:70,force:true}))});
   await wait(end+80);if(id!==run)return;await show(snap(),{gap:75});if(id!==run)return;
@@ -611,7 +677,7 @@ function decorate(){[...cards.values()].forEach((u,i)=>{if(i<18){facing[i]=facin
 let flipAt=3000;
 async function leave(){
   if(role&&window.DaniszOnline)DaniszOnline.leaveGameChannel();
-  const id=++run;playing=showing=false;role=null;net=null;queue=[];busy=false;drag=null;selected=[];hud.hidden=true;gloom(0);hush=hushAt=0;warNow=0;$('end').hidden=true;$('toast').hidden=true;nearTo=0;if(still)near=0;el.tabIndex=-1;el.style.cursor='';
+  const id=++run;clock=null;playing=showing=false;role=null;net=null;queue=[];busy=false;drag=null;selected=[];hud.hidden=true;gloom(0);hush=hushAt=0;warNow=0;$('end').hidden=true;$('toast').hidden=true;nearTo=0;if(still)near=0;el.tabIndex=-1;el.style.cursor='';
   await loadDeck(null);if(id!==run)return;if(!cards.size)fill(shuffle(buildDeck()));for(const u of cards.values())u.front.material=lit;decorate();
 }
 let before=0,drawn=0,slow=0,seenFrames=0,sharp=Math.min(devicePixelRatio,2);
@@ -629,7 +695,7 @@ function tick(n){
   const raw=n-before,dt=Math.min(100,raw);before=now=n;for(let i=timers.length-1;i>=0;i--)if(timers[i].at<=now)timers.splice(i,1)[0].r();
   for(const u of cards.values())if(u.mv){move(u);dirty=shade=true}
   for(let i=fx.length-1;i>=0;i--){dirty=true;if(!fx[i]())fx.splice(i,1)}
-  burn();shine();
+  burn();shine();turnLight();runClock();
   if(gloomNow!==gloomTo){gloomNow=still||Math.abs(gloomTo-gloomNow)<.02?gloomTo:gloomNow+(gloomTo-gloomNow)*Math.min(1,dt/120);look();dirty=true}
   if(Blocks.more)dirty=true;
   if(near!==nearTo){near=nearTo>near?Math.min(nearTo,near+dt/1100):Math.max(nearTo,near-dt/1100);look();counts();dirty=true}
@@ -654,6 +720,6 @@ async function demo(rank,war=0,who='player'){
 }
 function setStill(v){still=v;document.body.classList.toggle('still',v);try{localStorage.setItem('danisz_voxel_still',v?'1':'0')}catch(e){}logoAt=now-9000;look();dirty=true}
 const api={enter,leave,get still(){return still},setStill,showToast,refresh(){if(playing){if(cards.size)show(snap());ui()}},resize:size,logo(){const had=logoBox;placeLogo();if(!had)logoAt=now},noLogo(){logoBox=null;dirty=true},
-  get busy(){return busy},get war(){return warNow},get sharp(){return sharp},get playing(){return playing},get role(){return role},get hand(){return hand},get net(){return net},cards,pick,play,take,restart,resolve,demo,gloom,photo,sample};
+  get busy(){return busy},get war(){return warNow},get sharp(){return sharp},get playing(){return playing},get role(){return role},get hand(){return hand},get net(){return net},cards,pick,play,take,restart,resolve,get clock(){return clock},demo,gloom,photo,sample};
 return api;
 })();

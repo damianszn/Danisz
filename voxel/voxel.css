@@ -169,3 +169,5 @@ table.ranks td:first-child{width:34px;text-align:center}table.ranks :is(td,th):l
 .shop-banner-preview.deck{background:none!important;padding:0!important;clip-path:none!important;box-shadow:none!important;border:0!important}.ware3d{width:120px;height:150px;display:block}.ware3d[hidden]{display:none}
 .shop-banner-preview img.sr{position:absolute!important;width:1px!important;height:1px!important;opacity:0;box-shadow:none!important}
 .shop-banner-preview[data-ware]{color:#fff!important}@media(max-width:600px){.who span[data-ware]{--wh:50px;font-size:16px}}
+
+#nClock{font-size:18px}#nClock.hurry{background:var(--red);color:#fff}
