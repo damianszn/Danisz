@@ -241,12 +241,17 @@ function nudge(u,dur,delay,f){const t0=now+delay;fx.push(()=>{if(u.mv||!u.to)ret
 // 3: the card it copies slides out from under it and back.
 const peek=c=>nudge(cards.get(c.id),620,90,q=>{const e=smooth(q/.35)*(1-smooth((q-.6)/.4));return[-34*e,0,-6*e]});
 // 7: the cards that are now too high bow for a moment in the hand of the one who has to answer.
+// The card itself shrinks in the same movement, with a small high sound, so you see that it is the one doing it.
 // The other player's hand bows as a whole, so it never tells which cards are in it.
-function bow(who){
+const BOW=q=>smooth(q/.22)*(1-smooth((q-.66)/.34));
+function shrink(u){const t0=now,m=u.mv;fx.push(()=>{if(u.mv&&u.mv!==m)return false;const q=(now-t0)/900;shade=true;u.g.scale.setScalar(u.to.s*(q<1?1-.34*BOW(q):1));return q<1})}
+function bow(who,cs){
+  for(const c of cs)shrink(cards.get(c.id));
+  try{sfxTone(988,.07,'triangle',.03,.05);sfxTone(1319,.1,'triangle',.1,.045)}catch(e){}
   const w=who==='player'?'ai':'player',zone=getActiveZoneCards(gameState[w]);if(zone.zone==='faceDown')return;
   const hidden=zone.zone==='hand'&&w==='ai',list=(zone.zone==='hand'&&w==='player'?hand:zone.cards).filter(c=>hidden||!canPlayGroup(gameState,c.rank));
-  const ease=q=>smooth(q/.22)*(1-smooth((q-.66)/.34)),d=w==='player'?1:-1;
-  list.forEach((c,i)=>nudge(cards.get(c.id),900,i*28,q=>{const e=ease(q);return zone.zone==='hand'?[0,(hidden?-11:-34*Math.cos(tilt))*e,hidden?0:34*Math.sin(tilt)*e]:[0,0,13*d*e]}));
+  const d=w==='player'?1:-1;
+  list.forEach((c,i)=>nudge(cards.get(c.id),900,i*28,q=>{const e=BOW(q);return zone.zone==='hand'?[0,(hidden?-11:-34*Math.cos(tilt))*e,hidden?0:34*Math.sin(tilt)*e]:[0,0,13*d*e]}));
 }
 // 2: the light goes out around it, a slow swell passes through every card on the table, and the light returns.
 const bright=new THREE.MeshBasicMaterial({vertexColors:true});let hush=0,hushAt=0;
@@ -275,7 +280,7 @@ function strike(who,cs,war){
   const id=run,then=f=>later?wait(later).then(()=>{if(id===run)f()}):f();
   if(war)then(()=>battle(war));
   else if(acts==='2')then(()=>silence(cs));
-  else if(acts==='7')then(()=>bow(who));
+  else if(acts==='7')then(()=>bow(who,cs));
   else if(acts==='8')then(()=>wall(who==='player'?-70:62,Math.min(6,3+cs.length)));
 }
 
