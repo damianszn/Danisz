@@ -14,7 +14,7 @@ hud.innerHTML=`<div id="top"><div><p id="status" role="status"></p><p id="log"><
 document.body.appendChild(hud);
 let R;
 try{R=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'})}catch(e){const n=document.createElement('div');n.id='no3d';
-  n.innerHTML='<p>This browser could not start 3D, so the voxel version cannot be shown.</p><a href="index.html">Play the classic version</a>';document.body.appendChild(n);throw e}
+  n.innerHTML=(/^fr/.test(navigator.language)?'<p>Ce navigateur ne peut pas lancer la 3D.</p><a>Jouer à la version classique</a>':'<p>This browser could not start 3D.</p><a>Play the classic version</a>').replace('<a>',`<a href="${window.CLASSIC||'index.html'}">`);document.body.appendChild(n);throw e}
 R.setPixelRatio(Math.min(devicePixelRatio,2));R.setClearColor(0x1b1f3a);R.autoClear=false;
 R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.shadowMap.autoUpdate=false;
 // The size the table is really shown at. Phone browsers can report a wrong window size while they open.
@@ -458,7 +458,7 @@ function look(){
 function size(){
   const b=$('game-container').getBoundingClientRect(),w=VW=Math.round(b.width)||innerWidth,h=VH=Math.round(b.height)||innerHeight,portrait=w/h<.85;if(!board||portrait!==P)setTable(portrait);
   R.setSize(w,h,false);C.aspect=w/h;
-  const low=h<=480,ph=P?1.12:.98,top=low?14:P?132:64,bot=low?8:78,side=low?150:10;tilt=ph*.93;
+  const low=h<=480,ph=P?1.12:.98,top=low?14:P?132:64,bot=low?8:84,side=low?150:10;tilt=ph*.93;
   const pts=[];for(const x of[-1,1])pts.push([x*HX,8,-HZ],[x*HX,-20,HZ],[x*HX*.8,90,-240],[x*(HX-22),0,300],[x*(HX-22),60,300]);
   let d=1200;tx=0;tz=0;const v=new V3();C.updateProjectionMatrix();
   for(let i=0;i<40;i++){

@@ -2,11 +2,13 @@
 # Rules, AI, texts, accounts, shop and every panel are the live game's own code, word for word.
 # Only Phaser and its scenes are left out; table.js and scenes.js take their place.
 # Run again after any change to the live index.html. Do not edit voxel/index.html by hand.
-import json,os,re
+# --release puts the voxel game on the front page: the classic game moves to classic.html, and index.html becomes the voxel page.
+import json,os,re,sys
 from collections import Counter
 from PIL import Image # needs Pillow
 R=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','')
-s=open(R+'index.html',encoding='utf-8').read()
+OLD=R+'classic.html' if os.path.exists(R+'classic.html') else R+'index.html' # after a release the classic page is the source
+classic=s=open(OLD,encoding='utf-8').read()
 def swap(a,b):
   global s
   assert s.count(a)==1,(s.count(a),a);s=s.replace(a,b)
@@ -28,14 +30,46 @@ swap('<script src="js/account.js">',"<script>const Phaser={Display:{Color:{HexSt
 s,n=re.subn(r'<link[^>]*fonts\.(?:googleapis|gstatic)\.com[^>]*>\n?','',s);assert n,'fonts'
 left=set(re.findall(r'Phaser\.(?!js)[A-Z]\w*(?:\.\w+)*',re.sub(r'(?m)^\s*//.*$','',s)))-{'Phaser.Display.Color.HexStringToColor'}
 assert not left and 'extends Phaser' not in s,left
+# The rules and the shop show the cards with the redrawn ranks as well (made at the end of this file).
+s,n=re.subn(r'''(src ?= ?["'])assets/cards/(\d[\w-]*\.png)''',r'\1voxel/cards/\2',s);assert n>15,n
 open(R+'voxel/index.html','w',encoding='utf-8').write(s)
 print('voxel/index.html',s.count('\n'),'lines')
+if '--release' in sys.argv:
+  open(R+'classic.html','w',encoding='utf-8').write(classic)
+  front=s.replace('<base href="../">\n',"<script>window.CLASSIC='classic.html'</script>\n").replace('<title>Danisz Voxel (test)</title>','<title>Danisz</title>')
+  assert front.count('CLASSIC')==1 and '(test)' not in front;open(R+'index.html','w',encoding='utf-8').write(front);print('released: index.html is the voxel game, classic.html the old one')
 
 # The card drawings become text: a few colours per card, then runs of pixels. The page then needs one small file per deck,
 # and never has to read a picture, which can hang or be refused on a phone.
 def hexes(c):return c[0]<<16|c[1]<<8|c[2]
+# The ranks in the corners of the default deck, redrawn as one family: strokes of 3 pixels, all 15 high.
+F,BO,IN='##########','.########.','####..####';T=[BO,F,IN];E=T[::-1];B,LE,RI='###....###','###.......','.......###'
+SIX=T+[B,LE,LE,'#########.',F,IN,B,B,B]+E;KAY=['###....###','###...####','###..####.','###.####..','#######...','######....','#####.....']
+RANK={'2':T+[B,RI,'......####','.....####.','....####..','...####...','..####....','.####.....','####......',F,F,F],
+ '3':T+[B,RI,RI,'...######.','...######.','...######.',RI,RI,B]+E,
+ '4':['.....####.','....#####.','...######.','..###.###.','..###.###.','.###..###.','.###..###.','###...###.','###...###.',F,F,F]+['......###.']*3,
+ '5':[F,F,F,LE,LE,'#########.',F,'###...####',RI,RI,RI,B]+E,
+ '6':SIX,'9':[r[::-1] for r in SIX[::-1]],
+ '7':[F,F,F,'......####','......###.','.....####.','.....###..','....####..','....###...','...####...']+['...###....']*5,
+ '8':T+[B]*3+[BO]*3+[B]*3+E,
+ '10':[a+'.'+b for a,b in zip(['.###','####','####']+['.###']*12,['.#####.','#######']+['###.###']*11+['#######','.#####.'])],
+ 'J':['...#######']*3+['......###.']*6+['###...###.']*3+['####.####.','#########.','.#######..'],
+ 'Q':T+[B]*6+['###.##.###','###.######','###..#####','####..###.','##########','.######.##'],
+ 'K':KAY+['#####.....']+KAY[::-1],'A':T+[B]*4+[F]*3+[B]*5}
+assert all(len(r)==15 and len({len(x) for x in r})==1 for r in RANK.values())
+def ranked(path,r):
+  im=Image.open(path).convert('RGBA');px=im.load();n=Counter(c for _,c in [(0,px[x,y]) for x in range(80) for y in range(110)] if c[3]>250).most_common(2);paper,ink=n[0][0],n[1][0]
+  if sum(paper)<sum(ink):paper,ink=ink,paper
+  for turned in(0,1):
+    at=lambda x,y:(79-x,109-y) if turned else (x,y)
+    for y in range(14,33):
+      for x in range(1,13):px[at(x,y)]=paper
+    for y,row in enumerate(RANK[r]):
+      for x,v in enumerate(row):
+        if v=='#':px[at(x+(1 if r=='10' else 2),y+16)]=ink
+  return im
 def card(path):
-  im=Image.open(path).convert('RGBA')
+  im=path if isinstance(path,Image.Image) else Image.open(path).convert('RGBA')
   if im.size!=(80,110):im=im.resize((80,110),Image.NEAREST)
   px=[im.getpixel((x,y)) for y in range(110) for x in range(80)];felt=(46,73,40);dist=lambda a,b:sum(abs(p-q) for p,q in zip(a,b))
   solid=Counter(p[:3] for p in px if p[3]>=250);main=[c for c,_ in solid.most_common(24)];paper=main[0];many=len(solid)>40
@@ -56,7 +90,9 @@ FILES=dict(re.findall(r"'?(\w+)'?\s*:\s*'([\w-]+\.png)'",re.search(r'const RANK_
 LETTER=dict(re.findall(r"'?([^\s':,{]+)'?\s*:\s*'(\w)'",re.search(r'const SUIT_LETTER\s*=\s*\{(.*?)\}',s,re.S).group(1)));assert len(LETTER)==4,LETTER
 catalog=re.findall(r"(?m)^\s*\{\s*id:'(\w+)',\s*nameKey:'deckName",s);os.makedirs(R+'voxel/decks',exist_ok=True)
 C=R+'assets/cards/'
-deck={'back':card(C+'back.png'),**{r:card(C+f) for r,f in FILES.items()}}
+os.makedirs(R+'voxel/cards',exist_ok=True)
+for r,f in FILES.items():ranked(C+f,r).save(R+'voxel/cards/'+f)
+deck={'back':card(C+'back.png'),**{r:card(ranked(C+f,r)) for r,f in FILES.items()}}
 open(R+'voxel/decks/default.js','w').write('// Made by voxel/tools/build.py from assets/cards. Do not edit by hand.\nconst DEFAULT_DECK='+json.dumps(deck,separators=(',',':'))+';\n')
 for d in catalog:
   one={'back':card(C+f'decks/{d}/back.png'),**{r+l:card(C+f'decks/{d}/{l}/{f}') for l in LETTER.values() for r,f in FILES.items()}}

@@ -71,7 +71,7 @@ table.ranks td:first-child{width:34px;text-align:center}table.ranks :is(td,th):l
 #flag{display:inline-block;margin:4px 0 0;padding:7px 10px 9px;font:16px/1.3 var(--blocks);background:var(--tan);color:var(--night);clip-path:var(--notch)}
 #flag.war{background:var(--red);color:#fff}
 #turns{flex:none;font:24px/1 var(--blocks);padding:10px 12px 14px;background:var(--block);box-shadow:inset 0 3px 0 #414a85,inset 0 -5px 0 #1f2549;clip-path:var(--notch)}
-#keys{position:absolute;inset:auto 16px 18px;display:flex;justify-content:center;gap:16px}
+#keys{position:absolute;inset:auto 16px 4px;display:flex;justify-content:center;gap:16px}
 .n{position:absolute;left:0;top:0;font:16px/1.2 var(--blocks);color:#fff;background:#1b1f3acc;padding:5px 6px;white-space:nowrap}
 #toast{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:80vw;font:16px/1.6 var(--blocks);text-align:center;padding:16px 20px 20px;background:var(--red);color:#fff;box-shadow:inset 0 4px 0 #f08a93,inset 0 -7px 0 var(--red2);clip-path:var(--notch);z-index:3}
 #toast.good{background:#3c7a4a;box-shadow:inset 0 4px 0 #6fb57f,inset 0 -7px 0 #265231}
@@ -83,7 +83,7 @@ table.ranks td:first-child{width:34px;text-align:center}table.ranks :is(td,th):l
 #end+#toast,#hud.over #toast{top:22%}
 #no3d{position:fixed;inset:0;z-index:5;display:grid;place-content:center;gap:16px;justify-items:center;padding:20px;text-align:center;background:var(--night)}#no3d a{color:var(--tan)}
 @media(max-width:600px){#status{font-size:16px;line-height:1.5}#log{font-size:18px}#top{gap:8px}}
-@media(max-height:480px){#keys{inset:auto 14px 14px auto;flex-direction:column-reverse}#status{font-size:16px}#log{max-width:25vw;font-size:15px}.setup{width:calc(100% - 130px)}#screen{gap:12px;padding-top:12px;padding-bottom:36px}#logo{height:96px}.vx{min-height:56px}.setup .vx{min-height:60px}.room{height:70px}.back{top:42px}#online-join-panel{bottom:8px!important}}
+@media(max-height:480px){#keys{inset:auto 14px 14px auto;flex-direction:column-reverse}#status{font-size:16px}#log{max-width:25vw;font-size:15px}.setup{width:calc(100% - 130px)}#screen{gap:10px;padding-top:8px;padding-bottom:24px}#logo{height:96px}.vx{min-height:56px}.setup .vx{min-height:60px}.room{height:70px}.back{top:42px}#online-join-panel{bottom:8px!important}}
 @media(max-height:480px) and (min-aspect-ratio:3/2){.grid.six{grid-template-columns:1fr 1fr 1fr}}
 
 /* ---------- The game's own panels, in blocks ---------- */
@@ -144,3 +144,21 @@ table.ranks td:first-child{width:34px;text-align:center}table.ranks :is(td,th):l
 @media(max-width:600px){.vx small{font-size:18px}}
 /* A phone on its side: the rules and the deal button fit without scrolling. */
 @media(max-height:480px){.setup{gap:10px}.setup .side{gap:10px}.block{padding:10px 14px 14px}.block h2{font-size:16px;margin-bottom:8px}.block li{font-size:17px;line-height:1.15;margin-bottom:5px}.block li canvas.px{width:20px;height:20px;vertical-align:-5px}.setup .vx{min-height:52px}.vx:has(small){min-height:78px}.vx small{font-size:17px}}
+/* ---------- Panels as thick blocks, with the thin line of the cards ---------- */
+#lang-popup,#account-panel,#online-join-panel,#tutorial-modal,#privacy-modal,#shop-modal,#personalize-modal,.block{
+  background:var(--block) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='136' shape-rendering='crispEdges'%3E%3Crect x='16' y='24' width='8' height='8' fill='%23272d57'/%3E%3Crect x='24' y='32' width='8' height='8' fill='%23323a6c'/%3E%3Crect x='96' y='8' width='8' height='8' fill='%23272d57'/%3E%3Crect x='128' y='64' width='8' height='8' fill='%23323a6c'/%3E%3Crect x='56' y='88' width='8' height='8' fill='%23272d57'/%3E%3Crect x='64' y='88' width='8' height='8' fill='%23323a6c'/%3E%3Crect x='120' y='112' width='8' height='8' fill='%23272d57'/%3E%3Crect x='8' y='120' width='8' height='8' fill='%23323a6c'/%3E%3C/svg%3E");box-shadow:inset 0 4px 0 #4a5496,inset 0 -14px 0 #1f2549,inset 0 -16px 0 #171c3c,inset 8px 0 0 var(--block),inset -8px 0 0 var(--block),inset 0 10px 0 var(--block),inset 0 -22px 0 var(--block),inset 0 0 0 10px #4a5496}
+#shop-modal,#personalize-modal,#tutorial-modal,#privacy-modal{padding:30px 28px 42px}#account-panel{padding:22px 20px 36px;width:312px}#lang-popup{padding:18px 16px 32px}.block{padding:22px 24px 36px}#online-join-panel{padding:18px 18px 32px;width:300px}
+/* Wood = buy or go on, card face = put on, card back = take off. */
+#account-panel button.primary,#online-join-btn,.shop-banner-btn,#tutorial-prev-btn,#tutorial-next-btn{background:var(--tan) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='40' shape-rendering='crispEdges'%3E%3Crect x='8' y='8' width='8' height='8' fill='%23cd9259'/%3E%3Crect x='40' y='24' width='8' height='8' fill='%23e4b077'/%3E%3Crect x='72' y='8' width='8' height='8' fill='%23cd9259'/%3E%3Crect x='96' y='24' width='8' height='8' fill='%23e4b077'/%3E%3Crect x='56' y='0' width='8' height='8' fill='%23cd9259'/%3E%3C/svg%3E");color:#45220f;font:16px/1 var(--blocks);padding:4px 10px 14px;min-height:50px;
+  box-shadow:inset 0 3px 0 #f0c48e,inset 0 -10px 0 var(--tan2);transition:transform .08s steps(2)}
+.shop-banner-card .shop-banner-btn[data-look=own]{background:#cbdbfc url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='40' shape-rendering='crispEdges'%3E%3Crect x='8' y='8' width='8' height='8' fill='%23bdcef6'/%3E%3Crect x='40' y='24' width='8' height='8' fill='%23dce7ff'/%3E%3Crect x='72' y='8' width='8' height='8' fill='%23bdcef6'/%3E%3Crect x='96' y='24' width='8' height='8' fill='%23dce7ff'/%3E%3Crect x='56' y='0' width='8' height='8' fill='%23bdcef6'/%3E%3C/svg%3E");color:#37439b;box-shadow:inset 0 3px 0 #fff,inset 0 -10px 0 var(--blue)}
+.shop-banner-card .shop-banner-btn.equipped,#account-panel button.secondary{background:var(--blue) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='40' shape-rendering='crispEdges'%3E%3Crect x='8' y='8' width='8' height='8' fill='%235063d5'/%3E%3Crect x='40' y='24' width='8' height='8' fill='%236779ea'/%3E%3Crect x='72' y='8' width='8' height='8' fill='%235063d5'/%3E%3Crect x='96' y='24' width='8' height='8' fill='%236779ea'/%3E%3Crect x='56' y='0' width='8' height='8' fill='%235063d5'/%3E%3C/svg%3E");color:#fff;box-shadow:inset 0 3px 0 #8d9bf0,inset 0 -10px 0 var(--blue2);clip-path:var(--notch);font:16px/1 var(--blocks);min-height:50px;padding:4px 10px 14px}
+.shop-banner-btn:disabled,#account-panel button:disabled{background:#333a68!important;color:#98a3d3!important;box-shadow:inset 0 3px 0 #454e86,inset 0 -10px 0 #232849!important;opacity:1!important}
+@media(hover:hover){:is(.shop-banner-btn,#account-panel button.primary,#account-panel button.secondary,#online-join-btn,#tutorial-prev-btn,#tutorial-next-btn):hover:not(:disabled){transform:translateY(-3px)}}
+:is(.shop-banner-btn,#account-panel button.primary,#account-panel button.secondary,#online-join-btn,#tutorial-prev-btn,#tutorial-next-btn):active:not(:disabled){transform:translateY(3px)}
+.shop-banner-card{background:var(--well);box-shadow:inset 0 4px 0 #151938,inset 0 -4px 0 #3c4580;padding:16px 12px 18px;gap:8px;justify-content:space-between}
+.shop-banner-card:has(.equipped){background:#2b3a78;box-shadow:inset 0 0 0 4px var(--blue)}
+.shop-banner-preview:not(:has(img)){clip-path:var(--notch);padding:8px 14px 10px;font-size:22px}.shop-banner-preview img{width:80px;height:110px}
+.shop-banner-price{font-size:20px;color:var(--ice)}#shop-currency{font-size:24px}#shop-guest-msg,#shop-msg,.shop-soon,#personalize-empty-msg{font-size:20px}
+.tutorial-mini-card,#tutorial-modal img{image-rendering:pixelated}
+@media(max-height:480px){.block{padding:12px 16px 22px;box-shadow:inset 0 4px 0 #4a5496,inset 0 -10px 0 #1f2549}.setup{gap:8px}#shop-modal,#personalize-modal,#tutorial-modal,#privacy-modal{padding-top:22px;max-height:94vh}}
