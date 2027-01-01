@@ -6,8 +6,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Danisz</title>
 <meta property="og:title" content="Danisz">
-<meta property="og:description" content="Jeu de cartes Shithead, variante Danisz.">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🃏</text></svg>">
+<meta name="description" content="Danisz is a voxel card game based on Shithead. Play against the AI or against a friend online, free in your browser.">
+<meta property="og:description" content="Danisz is a voxel card game based on Shithead. Play against the AI or against a friend online, free in your browser.">
+<link rel="icon" type="image/png" sizes="32x32" href="voxel/icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="voxel/icon-192.png">
+<link rel="apple-touch-icon" href="voxel/icon-192.png">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>const Phaser={Display:{Color:{HexStringToColor(h){const n=parseInt(h.slice(1),16);return{red:n>>16,green:n>>8&255,blue:n&255,color:n}}}}};</script>
 <script src="js/account.js"></script>
@@ -1062,7 +1065,7 @@ const I18N = {
     menuVsAI: "1v1 offline",
     menuRanked: "1v1 classé",
     rankedLabel: "Elo",
-    menuOnline: "1v1 joueur",
+    menuOnline: "1v1 online",
     menuFFA: "1v1v1v1",
     comingSoon: "Bientôt",
     shopTitle: "Boutique",
@@ -1270,7 +1273,7 @@ const I18N = {
     menuVsAI: "1v1 offline",
     menuRanked: "1v1 ranked",
     rankedLabel: "Elo",
-    menuOnline: "1v1 speler",
+    menuOnline: "1v1 online",
     menuFFA: "1v1v1v1",
     comingSoon: "Binnenkort",
     shopTitle: "Winkel",
@@ -1478,7 +1481,7 @@ const I18N = {
     menuVsAI: "1v1 offline",
     menuRanked: "1v1 rankingowe",
     rankedLabel: "Elo",
-    menuOnline: "1v1 gracz",
+    menuOnline: "1v1 online",
     menuFFA: "1v1v1v1",
     comingSoon: "Wkrótce",
     shopTitle: "Sklep",
@@ -2930,6 +2933,7 @@ function sfxDefeat(){
 <script src="voxel/decks/default.js"></script>
 <script src="voxel/fonts/glyphs.js"></script>
 <script src="voxel/blocks.js"></script>
+<script src="voxel/wares.js"></script>
 <script src="voxel/table.js"></script>
 <script src="voxel/scenes.js"></script>
 <script>
@@ -3164,17 +3168,14 @@ window.__updateLangPopup(lang);
       // en partie (voir la boutique) : visible aussi ici, juste a cote de
       // "Profil", pas seulement une fois le panneau ouvert.
       if(myBanner){
-        btnLabel.textContent = `${myBanner.left} ${state.profile.pseudo} ${myBanner.right}`;
-        btnLabel.style.background = bannerBg(myBanner.color);
-        btnLabel.style.borderRadius = '4px';
-        btnLabel.style.padding = '2px 6px';
+        Wares.wear(btnLabel, myBanner.id, state.profile.pseudo);
         // Le nom garde la couleur de son palier meme sur un fond de
         // banniere -- contour (version sombre de CETTE banniere, voir
         // darkenColor()) seulement si les deux couleurs sont trop proches
         // pour rester lisibles (voir isColorTooClose()).
         btnLabel.style.webkitTextStroke = isColorTooClose(tier.color, myBanner.color) ? `0.4px ${darkenColor(myBanner.color)}` : '';
       } else {
-        btnLabel.textContent = `${tier.emoji} ${state.profile.pseudo}`;
+        Wares.wear(btnLabel, null, `${tier.emoji} ${state.profile.pseudo}`);
         btnLabel.style.background = '';
         btnLabel.style.padding = '';
         btnLabel.style.webkitTextStroke = '';
@@ -3228,13 +3229,10 @@ window.__updateLangPopup(lang);
       // pour rester lisibles (voir isColorTooClose()).
       pseudoDisplay.style.color = myTier.color;
       if(myBanner){
-        pseudoDisplay.textContent = `${myBanner.left} ${state.profile.pseudo} ${myBanner.right}`;
-        pseudoDisplay.style.background = bannerBg(myBanner.color);
-        pseudoDisplay.style.borderRadius = '4px';
-        pseudoDisplay.style.padding = '3px 8px';
+        Wares.wear(pseudoDisplay, myBanner.id, state.profile.pseudo);
         pseudoDisplay.style.webkitTextStroke = isColorTooClose(myTier.color, myBanner.color) ? `0.4px ${darkenColor(myBanner.color)}` : '';
       } else {
-        pseudoDisplay.textContent = state.profile.pseudo;
+        Wares.wear(pseudoDisplay, null, state.profile.pseudo);
         pseudoDisplay.style.background = '';
         pseudoDisplay.style.padding = '';
         pseudoDisplay.style.webkitTextStroke = '';
@@ -3737,14 +3735,13 @@ window.__updateLangPopup(lang);
 
       const preview = document.createElement('div');
       preview.className = 'shop-banner-preview';
-      preview.style.background = bannerBg(banner.color);
       // Le VRAI pseudo du joueur connecte plutot qu'un placeholder generique
       // (ou juste les 2 emojis separes par un point) : montre directement
       // l'effet reel (fond colore + emojis) tel qu'il apparaitra sur SON
       // profil/en partie. Style neutre (pas d'italique) : ce n'est qu'un
       // apercu de mise en page, pas une promesse que ce sera fige ainsi.
       const previewName = (profile && profile.pseudo) ? profile.pseudo : t('shopBannerPreviewName');
-      preview.textContent = `${banner.left} ${previewName} ${banner.right}`;
+      Wares.wear(preview, banner.id, previewName);
       // Le texte de l'apercu est en couleur fixe (#e9ddc8, celle du modal --
       // pas de palier d'Elo ici) : contour noir fin si elle manque de
       // contraste sur le fond de CETTE banniere (crown/sun par ex., trop
@@ -3819,6 +3816,7 @@ window.__updateLangPopup(lang);
       img.alt = t(deck.nameKey);
       preview.appendChild(img);
       card.appendChild(preview);
+      Wares.deck(preview, deck.id);
 
       const name = document.createElement('div');
       name.className = 'shop-banner-price';
@@ -4042,9 +4040,8 @@ window.__updateLangPopup(lang);
       card.className = 'shop-banner-card';
       const preview = document.createElement('div');
       preview.className = 'shop-banner-preview';
-      preview.style.background = bannerBg(banner.color);
       const previewName = (profile && profile.pseudo) ? profile.pseudo : t('shopBannerPreviewName');
-      preview.textContent = `${banner.left} ${previewName} ${banner.right}`;
+      Wares.wear(preview, banner.id, previewName);
       preview.style.webkitTextStroke = isColorTooClose('#e9ddc8', banner.color) ? `0.4px ${darkenColor(banner.color)}` : '';
       card.appendChild(preview);
       card.appendChild(equipButton(equipped,
@@ -4064,6 +4061,7 @@ window.__updateLangPopup(lang);
     defaultImg.src = 'voxel/cards/12-Q.png';
     defaultImg.alt = t('personalizeDefaultDeck');
     defaultPreview.appendChild(defaultImg);
+    Wares.deck(defaultPreview, null);
     defaultDeckCard.appendChild(defaultPreview);
     const defaultName = document.createElement('div');
     defaultName.className = 'shop-banner-price';
@@ -4086,6 +4084,7 @@ window.__updateLangPopup(lang);
       img.alt = t(deck.nameKey);
       preview.appendChild(img);
       card.appendChild(preview);
+      Wares.deck(preview, deck.id);
       const name = document.createElement('div');
       name.className = 'shop-banner-price';
       name.textContent = t(deck.nameKey);

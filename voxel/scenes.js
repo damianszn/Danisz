@@ -109,8 +109,8 @@ S['vs-intro']={
       game.scene.start('main')})},
   side(p){
     const e=p&&p.elo!=null?eloTier(p.elo):null,b=p?getBanner(p.banner):null,c=e?e.color:'#fff',n=(p&&p.pseudo)||'???';
-    return`<div class="who"><span style="color:${c};${b?`background:${b.color};`:''}${b&&isColorTooClose(c,b.color)?`-webkit-text-stroke:1px ${darkenColor(b.color)}`:''}">${esc(b?`${b.left} ${n} ${b.right}`:n)}</span>${e?`<i style="color:${c}">${e.emoji} ${esc(t(e.key))}</i>`:''}</div>`},
-  render(){put(`<div class="versus">${this.side(this.d.me)}<b>VS</b>${this.side(this.d.opponent)}</div>`,true)}
+    return`<div class="who"><span data-wear="${b?b.id:''}" style="color:${c};${b&&isColorTooClose(c,b.color)?`-webkit-text-stroke:1px ${darkenColor(b.color)}`:''}">${esc(n)}</span>${e?`<i style="color:${c}">${e.emoji} ${esc(t(e.key))}</i>`:''}</div>`},
+  render(){put(`<div class="versus">${this.side(this.d.me)}<b>VS</b>${this.side(this.d.opponent)}</div>`,true);for(const e of screen.querySelectorAll('[data-wear]'))Wares.wear(e,e.dataset.wear)}
 };
 S.main={
   create(){put('');screen.hidden=true;const m=window.__onlineMatch;window.__onlineMatch=null;Table.enter(m||null)},
