@@ -8,8 +8,8 @@ document.body.classList.toggle('still',still);
 const hud=document.createElement('div');hud.id='hud';hud.hidden=true;
 hud.innerHTML=`<div id="top"><div><p id="status" role="status"></p><p id="log"></p><p id="flag" hidden></p></div><span id="turns"></span></div>
 <span class="n" id="nDeck" hidden></span><span class="n" id="nPile" hidden></span><span class="n" id="nCut" hidden></span><span class="n" id="nAi" hidden></span>
-<div id="keys"><button id="take" class="vx blue" type="button" hidden></button><button id="play" class="vx" type="button" hidden></button></div>
-<section id="end" hidden><h1 id="endWord"></h1><p id="endTurns"></p><div><button id="again" class="vx" type="button"></button><button id="leave" class="vx blue" type="button"></button></div></section>
+<div id="keys"><button id="take" class="vx blue" type="button" hidden></button><button id="play" class="vx main" type="button" hidden></button></div>
+<section id="end" hidden><h1 id="endWord" data-vt="win"></h1><p id="endTurns"></p><div><button id="again" class="vx main" type="button"></button><button id="leave" class="vx blue" type="button"></button></div></section>
 <div id="toast" role="alert" hidden></div>`;
 document.body.appendChild(hud);
 let R;
@@ -290,9 +290,9 @@ function ui(){
   const canTake=(pile>0||choosing)&&(mode()!=='nightmare'||stuck||choosing);
   set('take',!empty&&!gameState.winner,t(choosing?'btnCancel':'btnTake'));$('take').disabled=!mine||!canTake;$('take').classList.toggle('pulse',mine&&stuck);
   if(wasPlay&&document.activeElement===document.body)el.focus();
-  const over=!!gameState.winner&&!busy;hud.classList.toggle('over',over);set('end',over);$('endWord').textContent=t(gameState.winner==='player'?'victory':'defeat');$('endTurns').textContent=t('turnsSubtitle',{n:gameState.turnCount});
+  const over=!!gameState.winner&&!busy;hud.classList.toggle('over',over);set('end',over);$('endWord').dataset.vt=gameState.winner==='player'?'win':'lose';$('endWord').textContent=t(gameState.winner==='player'?'victory':'defeat');$('endTurns').textContent=t('turnsSubtitle',{n:gameState.turnCount});
   $('again').textContent=t('btnReplay');$('leave').textContent=t('btnBackToMode');
-  counts();
+  gloom(over?.62:0);Blocks.stir();counts();
 }
 const pin=new V3();
 function counts(){
@@ -447,9 +447,10 @@ el.onkeydown=e=>{
 /* ---------- Camera: whatever the window, the whole table and both hands fit ---------- */
 let tx=0,tz=0,fit={d:1200,ph:1,tz:0},near=0,nearTo=0,shade=true;
 // 0 is the slow view behind the menus, 1 is the view for playing.
+let gloomNow=0,gloomTo=0;function gloom(v){if(v!==gloomTo){gloomTo=v;dirty=true}}
 function look(){
   const e=smooth(near),sway=still?.3:Math.sin(now/5200)*.38,a=sway*(1-e),p=fit.ph*e+.66*(1-e),d=fit.d*(e+(P?.82:.72)*(1-e));
-  A.intensity=.3+.34*e;L.intensity=.2+.28*e; // the table is dimmer behind the menus
+  const lamp=1-gloomNow;A.intensity=(.3+.34*e)*lamp;L.intensity=(.2+.28*e)*lamp; // the table is dimmer behind the menus
   const z=fit.tz*e;C.position.set(Math.sin(a)*Math.cos(p)*d,Math.sin(p)*d,z+Math.cos(a)*Math.cos(p)*d);C.lookAt(0,0,z);
   const left=1-(now-shakeAt)/shakeFor;if(left>0&&!still){const a=shakeBy*left*left;C.position.x+=Math.sin(now*.11)*a;C.position.y+=Math.sin(now*.083+1)*a*.7;C.position.z+=Math.sin(now*.097+2)*a*.6}
   C.updateMatrixWorld(true);
@@ -535,7 +536,7 @@ function decorate(){[...cards.values()].forEach((u,i)=>{if(i<18){facing[i]=facin
 let flipAt=3000;
 async function leave(){
   if(role&&window.DaniszOnline)DaniszOnline.leaveGameChannel();
-  const id=++run;playing=showing=false;role=null;net=null;queue=[];busy=false;drag=null;selected=[];hud.hidden=true;warNow=0;$('end').hidden=true;$('toast').hidden=true;nearTo=0;if(still)near=0;el.tabIndex=-1;el.style.cursor='';
+  const id=++run;playing=showing=false;role=null;net=null;queue=[];busy=false;drag=null;selected=[];hud.hidden=true;gloom(0);warNow=0;$('end').hidden=true;$('toast').hidden=true;nearTo=0;if(still)near=0;el.tabIndex=-1;el.style.cursor='';
   await loadDeck(null);if(id!==run)return;if(!cards.size)fill(shuffle(buildDeck()));for(const u of cards.values())u.front.material=lit;decorate();
 }
 let before=0,drawn=0,slow=0,seenFrames=0,sharp=Math.min(devicePixelRatio,2);
@@ -554,10 +555,12 @@ function tick(n){
   for(const u of cards.values())if(u.mv){move(u);dirty=shade=true}
   for(let i=fx.length-1;i>=0;i--){dirty=true;if(!fx[i]())fx.splice(i,1)}
   burn();
+  if(gloomNow!==gloomTo){gloomNow=still||Math.abs(gloomTo-gloomNow)<.02?gloomTo:gloomNow+(gloomTo-gloomNow)*Math.min(1,dt/120);look();dirty=true}
+  if(Blocks.more)dirty=true;
   if(near!==nearTo){near=nearTo>near?Math.min(nearTo,near+dt/1100):Math.max(nearTo,near-dt/1100);look();counts();dirty=true}
   else if(!playing&&!showing&&!still&&n-drawn>12){look();dirty=true;
     if(n>flipAt&&cards.size){flipAt=n+1400;const i=Math.floor(Math.random()*18),u=[...cards.values()][i];if(u&&!u.mv){facing[i]=!facing[i];go(u,ring(i,facing[i]),{force:true,dur:620,arc:64})}}}
-  if(dirty&&!document.hidden){if(shade)R.shadowMap.needsUpdate=true;shade=false;drawn=n;cull();R.clear();R.render(S,C);if(logoBox&&logoBox.height&&!playing)drawLogo();dirty=false;pace(raw)}
+  if(dirty&&!document.hidden){if(shade)R.shadowMap.needsUpdate=true;shade=false;drawn=n;cull();R.clear();R.render(S,C);if(logoBox&&logoBox.height&&!playing)drawLogo();Blocks.draw(R,n,VW,VH,still,playing);dirty=false;pace(raw)}
 }
 requestAnimationFrame(function loop(n){tick(n);requestAnimationFrame(loop)});
 setInterval(()=>{if(document.hidden)tick(performance.now())},250); // keep a match between two people going in a background tab
@@ -575,6 +578,6 @@ async function demo(rank,war=0,who='player'){
 }
 function setStill(v){still=v;document.body.classList.toggle('still',v);try{localStorage.setItem('danisz_voxel_still',v?'1':'0')}catch(e){}logoAt=now-9000;look();dirty=true}
 const api={enter,leave,get still(){return still},setStill,showToast,refresh(){if(playing){if(cards.size)show(snap());ui()}},resize:size,logo(){const had=logoBox;placeLogo();if(!had)logoAt=now},noLogo(){logoBox=null;dirty=true},
-  get busy(){return busy},get war(){return warNow},get sharp(){return sharp},get playing(){return playing},get role(){return role},get hand(){return hand},get net(){return net},cards,pick,play,take,restart,resolve,demo};
+  get busy(){return busy},get war(){return warNow},get sharp(){return sharp},get playing(){return playing},get role(){return role},get hand(){return hand},get net(){return net},cards,pick,play,take,restart,resolve,demo,gloom};
 return api;
 })();

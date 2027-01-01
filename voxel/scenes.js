@@ -1,5 +1,8 @@
 // The screens around the table. They follow the live game's screens, and use its texts, accounts and online play.
 {
+// The old title font had no accents, so some French and Polish texts were written without them. The block letters have them.
+Object.assign(I18N.fr,{turnYou:'À TOI DE JOUER',statusWin:'TU AS GAGNÉ !',statusLose:"L'ADVERSAIRE A GAGNÉ.",statusChooseFaceUp:'CHOISIS UNE CARTE À RÉCUPÉRER AVEC LE TAS',defeat:'DÉFAITE',diffTitle:'Choisis la difficulté',confirmRulesTitle:'Règles',onlineCreateBtn:'Créer un code',rulesBtn:'Règles du jeu'});
+Object.assign(I18N.pl,{statusWin:'WYGRAŁEŚ!',statusLose:'PRZECIWNIK WYGRAŁ.',statusChooseFaceUp:'WYBIERZ KARTĘ DO ZATRZYMANIA ZE STOSU',btnTake:'Weź',btnBackToMode:'Wróć',victory:'ZWYCIĘSTWO',defeat:'PORAŻKA',diffTitle:'Wybierz poziom trudności',diffEasy:'Łatwy',onlineCreateBtn:'Utwórz kod'});
 const screen=document.createElement('main');screen.id='screen';document.body.appendChild(screen);
 const acc=()=>window.DaniszAccount,prof=()=>acc()?acc().getState().profile:null,clickers=new Map();
 // Builds the screen from text. It is only replaced when something changed, so a press is never lost to a redraw.
@@ -8,8 +11,8 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 function btn(id,label,fn,o={}){clickers.set(id,fn);return`<button type="button" class="vx ${o.cls||''}" data-go="${id}" ${o.off?'disabled':''} ${o.aria?`aria-label="${esc(o.aria)}"`:''}>${esc(label)}${o.sub?`<small>${esc(o.sub)}</small>`:''}</button>`}
 const back=fn=>btn('back','←',fn,{cls:'back blue',aria:t('btnBackToMode')});
 function put(html,shade){
-  document.documentElement.lang=lang;screen.className=shade?'shade':'';if(html===shown)return;shown=html;
-  const f=document.activeElement?.dataset?.go;screen.innerHTML=html;if(f)screen.querySelector(`[data-go="${f}"]`)?.focus();
+  document.documentElement.lang=lang;screen.className='';Table.gloom(shade?.45:0);if(html===shown)return;shown=html;
+  const f=document.activeElement?.dataset?.go;screen.innerHTML=html;if(f)screen.querySelector(`[data-go="${f}"]`)?.focus();Blocks.stir();
 }
 screen.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b||b.disabled)return;const fn=clickers.get(b.dataset.go);if(fn){sfxClick();fn()}});
 
@@ -18,10 +21,10 @@ S.menu={
   create(){this.render()},
   render(){
     const go=(k,d)=>()=>game.scene.start(k,d);
-    put(`<div id="logo" role="heading" aria-level="1" aria-label="Danisz"></div><div class="grid">
+    put(`<div id="logo" role="heading" aria-level="1" aria-label="Danisz"></div><div class="grid six">
       ${btn('ai',t('menuVsAI'),go('difficulty'))}${btn('ranked',t('menuRanked'),go('online-lobby',{ranked:true}))}
       ${btn('online',t('menuOnline'),go('online-lobby',{ranked:false}))}${btn('ffa',t('menuFFA'),null,{off:true,sub:t('comingSoon')})}
-      <div class="half">${btn('rules','📖 '+t('rulesBtn'),()=>window.__openTutorial&&window.__openTutorial(),{cls:'blue'})}${btn('tuto','🎓 '+t('tutorialBtn'),null,{off:true,sub:t('comingSoon')})}</div></div>
+      ${btn('rules',t('rulesBtn'),()=>window.__openTutorial&&window.__openTutorial(),{cls:'blue'})}${btn('tuto',t('tutorialBtn'),null,{off:true,sub:t('comingSoon')})}</div>
       <div class="foot"><button type="button" data-go="priv">Hugin Corp™</button><span>${esc(t('lastUpdateLabel'))} ${LAST_UPDATE}</span></div>`);
     clickers.set('priv',()=>window.__openPrivacyPolicy&&window.__openPrivacyPolicy());
     Table.logo();const r=document.getElementById('logo').getBoundingClientRect();
@@ -30,7 +33,7 @@ S.menu={
 };
 S.difficulty={
   create(){this.render()},
-  render(){put(back(()=>game.scene.start('menu'))+`<h1>${esc(t('diffTitle'))}</h1><div class="grid">${Object.entries(LABEL).map(([k,l])=>btn(k,t(l),()=>{difficulty=k;game.scene.start('confirm')},{sub:t(l+'Sub')})).join('')}</div>`)}
+  render(){put(back(()=>game.scene.start('menu'))+`<h1 data-vt="ice">${esc(t('diffTitle'))}</h1><div class="grid">${Object.entries(LABEL).map(([k,l])=>btn(k,t(l),()=>{difficulty=k;game.scene.start('confirm')},{sub:t(l+'Sub')})).join('')}</div>`)}
 };
 S.confirm={
   create(){
@@ -43,8 +46,8 @@ S.confirm={
     return`<table class="ranks"><tr><th></th><th>${esc(t('leaderboardColPseudo'))}</th><th>${esc(t('leaderboardColTurns'))}</th></tr>${groups.map(g=>`<tr><td>${['🥇','🥈','🥉'][g.rank-1]||esc(g.rank)}</td><td>${esc(g.names.join(` ${t('leaderboardTieJoiner')} `))}</td><td>${esc(g.tours)}</td></tr>`).join('')}</table>`
       +(acc()&&acc().hasAccount()?'':`<p style="margin-top:12px;text-align:center;color:#aebbe6">${esc(t('leaderboardGuestMsg'))}</p>`);
   },
-  render(){put(back(()=>game.scene.start('difficulty'))+`<h1>${esc(t(LABEL[difficulty]))}</h1><div class="setup"><section class="block"><h2>🏆 ${esc(t('confirmLeaderboardTitle'))} 🏆</h2>${this.board()}</section>
-    <div class="side"><section class="block"><h2>${esc(t('confirmRulesTitle'))}</h2><ul>${t(LABEL[difficulty]+'Rules').split('\n').map(l=>`<li>${esc(l)}</li>`).join('')}</ul></section>${btn('deal',t('confirmDealBtn'),()=>game.scene.start('main'))}</div></div>`,true)}
+  render(){put(back(()=>game.scene.start('difficulty'))+`<h1 data-vt="ice">${esc(t(LABEL[difficulty]))}</h1><div class="setup"><section class="block"><h2>🏆 ${esc(t('confirmLeaderboardTitle'))}</h2>${this.board()}</section>
+    <div class="side"><section class="block"><h2>${esc(t('confirmRulesTitle'))}</h2><ul>${t(LABEL[difficulty]+'Rules').split('\n').map(l=>`<li>${esc(l)}</li>`).join('')}</ul></section>${btn('deal',t('confirmDealBtn'),()=>game.scene.start('main'),{cls:'main'})}</div></div>`,true)}
 };
 S['online-lobby']={
   create(data){
@@ -84,7 +87,7 @@ S['online-lobby']={
       if(errorEl)errorEl.textContent='';this.lobbyId=r.lobbyId;this.ranked=r.ranked;this.matched('guest')});
   },
   render(){
-    const top=back(()=>{this.stop();game.scene.start('menu')})+`<h1>${esc(t(this.ranked?'menuRanked':'onlineLobbyTitle'))}</h1>`;
+    const top=back(()=>{this.stop();game.scene.start('menu')})+`<h1 data-vt="ice">${esc(t(this.ranked?'menuRanked':'onlineLobbyTitle'))}</h1>`;
     if(!(acc()&&acc().hasAccount()))return put(top+`<div class="block"><p>${esc(t('onlineNeedsAccountMsg'))}</p></div>`);
     let info='',body='';const me=prof();
     if(this.mode!=='matched'){
@@ -92,10 +95,10 @@ S['online-lobby']={
       if(this.ranked&&me){const e=eloTier(me.elo);info+=`<p style="color:${e.color}">${e.emoji} ${esc(t(e.key))} · ${esc(t('accountEloLabel',{elo:me.elo}))}</p>`}
     }
     const cancel=()=>btn('cancel',t('btnCancel'),()=>this.cancel(),{cls:'blue'});
-    if(this.mode==='choice')body=`<div class="lobby">${btn('queue',t('onlineQueueBtn'),()=>this.queue())}${btn('invite',t('onlineCreateBtn'),()=>this.invite())}</div>${this.error?`<p class="err">${esc(this.error)}</p>`:''}<div class="room"></div>`;
+    if(this.mode==='choice')body=`<div class="lobby">${btn('queue',t('onlineQueueBtn'),()=>this.queue(),{cls:'main'})}${btn('invite',t('onlineCreateBtn'),()=>this.invite())}</div>${this.error?`<p class="err">${esc(this.error)}</p>`:''}<div class="room"></div>`;
     else if(this.mode==='searching')body=`<p>${esc(t('onlineSearching'))}</p>${cancel()}`;
     else if(this.mode==='waiting-invite')body=`<div class="block" style="text-align:center"><p>${esc(t('onlineWaitingTitle'))}</p><p>${esc(t('onlineYourCode'))}</p><p class="code">${esc(this.code)}</p></div>${cancel()}`;
-    else body=`<h1>${esc(t('onlineMatchedMsg'))}</h1>`;
+    else body=`<h1 data-vt="ice">${esc(t('onlineMatchedMsg'))}</h1>`;
     put(top+info+body);
   }
 };
@@ -120,7 +123,7 @@ S.effects={
   create(){screen.classList.add('low');this.render();Table.demo('A',1)},
   shutdown(){Table.leave()},
   render(){
-    const war=n=>t('battle',{n,turn:''}).replace(/[\s:]+$/,''),fx=(id,label,...a)=>btn('fx'+id,label,()=>Table.demo(...a),{cls:id[0]==='w'?'':'blue'});
+    const war=n=>t('battle',{n,turn:''}).replace(/[\s:]+$/,''),fx=(id,label,...a)=>btn('fx'+id,label,()=>Table.demo(...a),{cls:id[0]==='w'?'main':'blue'});
     put(back(()=>{history.replaceState(null,'',location.pathname+location.search);game.scene.start('menu')})+`<div class="effects"><div>${[1,2,3,4,6].map(n=>fx('w'+n,war(n),n%2?'A':'3',n)).join('')}</div><div>${fx('2','2','2')}${fx('3','3','3')}${fx('7','7','7')}${fx('8','8','8')}${fx('10','10','10')}</div></div>`);screen.classList.add('low');
   }
 };
@@ -136,7 +139,7 @@ game={
   scale:{resize(){Table.resize();if(now&&now!=='main')S[now].render()}},
   scene:{
     isActive:k=>now===k,getScene:k=>S[k],
-    start(k,d){const old=now;now=k;turn++;if(old&&S[old].shutdown)S[old].shutdown();shown='';if(k!=='menu')Table.noLogo();
+    start(k,d){const old=now;now=k;turn++;if(old&&S[old].shutdown)S[old].shutdown();shown='';if(k!=='menu')Table.noLogo();Blocks.fresh();
       if(window.__onSceneChange)window.__onSceneChange(k);S[k].create(d);screen.scrollTop=0;document.documentElement.lang=lang}
   }
 };

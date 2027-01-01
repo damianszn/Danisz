@@ -21,9 +21,11 @@ cut('<!-- crossorigin : sans ca','<script src="js/account.js">','<script src="ht
 # The voxel table also fits an upright phone, so nobody has to turn it.
 cut('  @media (orientation:portrait) and (pointer:coarse){\n    #rotate-overlay','</style>\n</head>','')
 swap('</style>\n</head>','</style>\n<link rel="stylesheet" href="voxel/voxel.css">\n</head>')
-cut('class MenuScene extends Phaser.Scene','let __resizeSettleTimer = null;','</script>\n<script src="voxel/decks/default.js"></script>\n<script src="voxel/table.js"></script>\n<script src="voxel/scenes.js"></script>\n<script>\n')
+cut('class MenuScene extends Phaser.Scene','let __resizeSettleTimer = null;','</script>\n<script src="voxel/decks/default.js"></script>\n<script src="voxel/fonts/glyphs.js"></script>\n<script src="voxel/blocks.js"></script>\n<script src="voxel/table.js"></script>\n<script src="voxel/scenes.js"></script>\n<script>\n')
 # Three colour helpers of the game use one Phaser function, so give them the same one.
 swap('<script src="js/account.js">',"<script>const Phaser={Display:{Color:{HexStringToColor(h){const n=parseInt(h.slice(1),16);return{red:n>>16,green:n>>8&255,blue:n&255,color:n}}}}};</script>\n<script src=\"js/account.js\">")
+# The voxel version brings its own two fonts.
+s,n=re.subn(r'<link[^>]*fonts\.(?:googleapis|gstatic)\.com[^>]*>\n?','',s);assert n,'fonts'
 left=set(re.findall(r'Phaser\.(?!js)[A-Z]\w*(?:\.\w+)*',re.sub(r'(?m)^\s*//.*$','',s)))-{'Phaser.Display.Color.HexStringToColor'}
 assert not left and 'extends Phaser' not in s,left
 open(R+'voxel/index.html','w',encoding='utf-8').write(s)
