@@ -78,7 +78,7 @@ table.ranks td:first-child{width:34px;text-align:center}table.ranks :is(td,th):l
 #end{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;text-align:center}
 #end h1{margin:0;font:96px/1.2 var(--blocks)}@media(max-width:700px){#end h1{font-size:64px}}@media(max-height:480px){#end h1{font-size:56px}}
 #hud.over #top{visibility:hidden}
-#end p{margin:0;font-size:26px;color:#fff}
+#end p{margin:0 0 10px;font:32px/1.2 var(--blocks);text-transform:uppercase}@media(max-width:700px),(max-height:480px){#end p{font-size:24px}}
 #end div{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
 #end+#toast,#hud.over #toast{top:22%}
 #no3d{position:fixed;inset:0;z-index:5;display:grid;place-content:center;gap:16px;justify-items:center;padding:20px;text-align:center;background:var(--night)}#no3d a{color:var(--tan)}
@@ -123,7 +123,7 @@ table.ranks td:first-child{width:34px;text-align:center}table.ranks :is(td,th):l
 #shop-bubble,#account-hint-bubble{animation:hint-bounce 1.6s ease-in-out infinite!important}body.still :is(#shop-bubble,#account-hint-bubble){animation:none!important}
 /* The page that plays every effect */
 #screen.low{justify-content:flex-end;padding:0 0 12px;pointer-events:none}#screen.low button{pointer-events:auto}
-.effects div{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:8px}.effects .vx{font-size:11px;min-width:0;min-height:44px;padding:6px 12px 12px}
+.effects div{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:8px}.effects .vx{font-size:16px;min-width:56px;min-height:48px;padding:0 18px 8px}
 @media(orientation:landscape){.effects div{position:fixed;bottom:12px;left:12px;flex-direction:column}.effects div+div{left:auto;right:12px}}
 /* Room for the account hint above the name of the game on an upright phone */
 @media(max-width:600px) and (min-height:481px){#screen:has(#logo){padding-top:150px}}

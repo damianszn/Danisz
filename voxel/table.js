@@ -9,7 +9,7 @@ const hud=document.createElement('div');hud.id='hud';hud.hidden=true;
 hud.innerHTML=`<div id="top"><div><p id="status" role="status"></p><p id="log"></p><p id="flag" hidden></p></div><span id="turns"></span></div>
 <span class="n" id="nDeck" hidden></span><span class="n" id="nPile" hidden></span><span class="n" id="nCut" hidden></span><span class="n" id="nAi" hidden></span>
 <div id="keys"><button id="take" class="vx blue" type="button" hidden></button><button id="play" class="vx main" type="button" hidden></button></div>
-<section id="end" hidden><h1 id="endWord" data-vt="win"></h1><p id="endTurns"></p><div><button id="again" class="vx main" type="button"></button><button id="leave" class="vx blue" type="button"></button></div></section>
+<section id="end" hidden><h1 id="endWord" data-vt="win"></h1><p id="endTurns" data-vt="ice"></p><div><button id="again" class="vx main" type="button"></button><button id="leave" class="vx blue" type="button"></button></div></section>
 <div id="toast" role="alert" hidden></div>`;
 document.body.appendChild(hud);
 let R;
@@ -236,15 +236,43 @@ function burn(){
   for(let i=0;i<n;i++){const[x,z]=rim((i+.5)/n,11),h=Math.max(1.5,(8+r*3.4)*Math.min(1,r)*(.45+.55*rnd(i,beat%97)));o.position.set(x,h/2,Z.mid+z);o.scale.set(7,h,7);o.updateMatrix();flames.setMatrixAt(i,o.matrix);flames.setColorAt(i,k.set(c[Math.floor(rnd(i,beat%53+7)*c.length)]))}
   flames.count=n;flames.visible=n>0;flames.instanceMatrix.needsUpdate=true;flames.instanceColor.needsUpdate=true;
 }
+// The 3: the card it copies rises out of the pile, shows itself and sinks into the 3.
+const ghostLook=new THREE.MeshLambertMaterial({vertexColors:true,transparent:true,emissive:0x10183c}),ghostBack=new THREE.MeshLambertMaterial({color:0x8fa4f5,transparent:true});
+let ghostAt=0;
+function ghost(c){
+  const t0=ghostAt=now,g=new THREE.Group(),f=new THREE.Mesh(faces[c.rank+c.suit],ghostLook),b=new THREE.Mesh(box,ghostBack),y=gameState.pile.length*PITCH+4,flat=turn(-Math.PI/2,0,false),up=turn(-tilt,0,false);
+  b.scale.set(76,106,1.4);b.position.z=-.8;g.add(f,b);S.add(g);
+  fx.push(()=>{const q=(now-t0)/GHOST;if(q>=1||ghostAt!==t0){S.remove(g);return false}
+    const u=smooth(q/.28)*(1-smooth((q-.72)/.28));g.position.set(0,y+u*78,Z.mid+u*26);g.quaternion.copy(flat).slerp(up,u);g.scale.setScalar(.9+u*.28);ghostLook.opacity=ghostBack.opacity=Math.min(1,.25+u*.75);return true});
+  for(let n=0;n<22;n++){const[x,z]=rim(n/22,-4);bit(n%2?'#cbdbfc':'#8d9bf0',520,n%5*40,q=>{const e=5*(1-q);return[x,y+q*80,Z.mid+z*(1-q*.5),e,e*2,e]})}
+}
+const GHOST=950;
+// The 7: a heavy wooden sign, "7 or less", drops on the pile and presses it down.
+const sign=(()=>{const list=[],P=8,W=96,H=80,parts=[...'≤7'].map(c=>{const[t,w]=GLYPHS[c].split(':'),n=w.split(' ');return[+t,+t+n.length-1,n[0].length]}),mid=(Math.min(...parts.map(v=>v[0]))+Math.max(...parts.map(v=>v[1])))/2;let x=-(parts[0][2]+parts[1][2]+1)/2;
+  // a wooden board with a darker rim, and the sign standing out on it
+  list.push({x:0,y:0,z:-6,w:W,h:H-8,d:12,c:'#d9a066'},{x:0,y:0,z:-6,w:W-8,h:H,d:12,c:'#d9a066'},{x:0,y:0,z:-16,w:W,h:H-8,d:8,c:'#8f563b'},{x:0,y:0,z:-16,w:W-8,h:H,d:8,c:'#8f563b'});
+  for(const v of[-1,1])list.push({x:0,y:v*(H/2-6),z:0,w:W-20,h:4,d:5,c:'#8f563b'},{x:v*(W/2-6),y:0,z:0,w:4,h:H-20,d:5,c:'#8f563b'});
+  for(let i=0;i<14;i++)list.push({x:(Math.floor(rnd(i,1)*11)-5)*8,y:(Math.floor(rnd(i,2)*7)-3)*8,z:-.4,w:8,h:8,d:1.6+rnd(i,3),c:i%2?'#e4b077':'#cd9259'});for(const c of'≤7'){const[top,rows]=GLYPHS[c].split(':'),R=rows.split(' ');
+  R.forEach((row,j)=>[...row].forEach((v,i)=>{if(v==='1'){const a=rnd(x+i,j),X=(x+i+.5)*P,Y=(mid-top-j)*P;list.push({x:X,y:Y,z:3,w:P,h:P,d:8+a*2,c:'#45220f'})}}));x+=R[0].length+1}
+  const m=build(list,true);m.frustumCulled=false;m.visible=false;S.add(m);return m})();
+let signAt=0;
+function press(){
+  const t0=signAt=now,y=gameState.pile.length*PITCH+46;let hit=false;
+  fx.push(()=>{if(signAt!==t0)return false;const q=(now-t0)/PRESS,f=clamp(q/.24),out=smooth((q-.8)/.2);sign.visible=q<1;shade=true;
+    const k=q<.24?1:1-.28*Math.exp(-(q-.24)*16)*Math.cos((q-.24)*42);
+    sign.position.set(0,y+(1-f*f)*210-out*26,Z.mid+10);sign.rotation.x=-tilt;sign.scale.set((2-k)*(1-out*.9),k*(1-out*.9),1-out*.5);
+    if(f>=1&&!hit){hit=true;shake(3,240);burst(22,['#d9a066','#8f563b'],70,y-40);try{sfxTone(70,.22,'square',0,.09);sfxTone(48,.3,'sawtooth',.02,.07)}catch(e){}}
+    return q<1});
+}
+const PRESS=1000;
 // What a card does on landing. `who` played it, `war` is the round of the battle it is part of.
 function strike(who,cs,war){
   if(still)return;const rank=cs[0].rank,acts=cs[0].effectiveRank||rank;let later=0;
-  if(rank==='3'&&(acts!=='3'||war)){ // copy: an outline of the card lifts off the pile, then the copied card does its thing
-    for(let i=0;i<34;i++)bit('#cbdbfc',460,0,q=>{const[x,z]=rim(i/34,-2),e=6.5*Math.min(1,(1-q)*2.5);return[x,8+gameState.pile.length*PITCH+34*(1-(1-q)*(1-q)),Z.mid+z,e,e,e]});later=200}
-  const then=f=>later?wait(later).then(f):f();
+  if(rank==='3'&&(acts!=='3'||war)){const c=gameState.pile.slice(0,-cs.length).reverse().find(c=>c.rank===acts);if(c){ghost(c);later=GHOST*.72}}
+  const id=run,then=f=>later?wait(later).then(()=>{if(id===run)f()}):f();
   if(war)then(()=>battle(war));
   else if(acts==='2')wave('#cbdbfc',{to:92,n:52,high:9,dur:760}),wave('#5b6ee1',{to:70,n:44,high:7,dur:760,delay:130}); // reset: a calm ripple
-  else if(acts==='7')then(()=>{for(let w=0;w<2;w++)wave(w?'#8f563b':'#d9a066',{from:64,to:3,n:40,high:18-w*4,dur:460,delay:w*90})}); // lower: a frame closes in on the pile
+  else if(acts==='7')then(press);
   else if(acts==='8')then(()=>{const z=who==='player'?-68:60,rows=Math.min(3,cs.length); // block: a wall comes up before the player who is skipped
     for(let w=0;w<rows;w++)for(let i=0;i<21;i++){const m=Math.abs(i-10);bit((i+w)%2?'#5b6ee1':'#37439b',900,m*14+w*60,q=>{const h=(26+w*9)*smooth(q/.18)*(1-smooth((q-.72)/.28));return[(i-10)*8,h/2,z+w*(who==='player'?-6:6),7.4,h,6]})}});
 }
@@ -319,7 +347,7 @@ async function animate(who,res,before,id,landed){
     const was=before.war,war=gameState.war&&!gameState.winner?gameState.war.round||1:0,hit=()=>{if(!res.replay&&!res.ended)strike(who,cs,war);if(!res.replay)warNow=war};
     if(landed)hit();else await show(before,{drop:ids,gap:0,hit});if(id!==run)return;
     if(res.replay){await wait(still?250:120);sfxShuffle(cs.length);await slice(before.pile.length*PITCH,was);warNow=0;if(id!==run)return;await show(snap(),{arc:90,gap:28})}
-    else await show(snap());
+    else{await show(snap());const c=cs[0];if(!still&&(c.rank==='3'||c.effectiveRank==='7')&&!res.ended)await wait(c.rank==='3'?c.effectiveRank==='7'?900:450:450)}
   }
 }
 function lay(v,cs){const out=a=>a.filter(c=>!has(cs,c));for(const w of['player','ai'])for(const z of['hand','faceUp','faceDown'])v[w][z]=out(v[w][z]);v.pile=[...out(v.pile),...cs];v.winner=null}
@@ -570,7 +598,7 @@ new ResizeObserver(()=>{const b=$('game-container').getBoundingClientRect();if(M
 async function demo(rank,war=0,who='player'){
   const id=++run;playing=false;showing=true;role=null;hud.hidden=true;nearTo=1;if(still)near=1;if(!faces)await loadDeck(null);if(id!==run)return;
   gameState=createEmptyOnlineState();const all=shuffle(buildDeck());if(!cards.size)fill(all);for(const u of cards.values())u.front.material=lit;
-  const take=f=>all.splice(all.findIndex(f),1)[0],card=take(c=>c.rank===rank),low=take(c=>c.rank==='5'),top=war?take(c=>c.rank==='A'):take(c=>c.rank==='6'),v=snap();
+  const take=f=>all.splice(all.findIndex(f),1)[0],card=take(c=>c.rank===rank),low=take(c=>c.rank==='5'),top=war?take(c=>c.rank==='A'):take(c=>c.rank===(rank==='3'?'7':'6')),v=snap();
   card.effectiveRank=rank==='3'?(war?'A':'7'):rank;v.deck=all;v.pile=[low,top];v[who].hand=[card];warNow=Math.max(0,war-1);
   await show(v,{gap:4,arc:20});if(id!==run)return;await wait(250);if(id!==run)return;v[who].hand=[];v.pile=[low,top,card];gameState.pile=v.pile;sounded=false;
   await show(v,{drop:[card.id],gap:0,hit:()=>{if(rank==='10')return;strike(who,[card],war);warNow=war}});if(id!==run)return;
