@@ -25,7 +25,9 @@ $('game-container').appendChild(el);
 const S=new THREE.Scene(),C=new THREE.PerspectiveCamera(30,1,50,5000);
 const A=new THREE.AmbientLight(0xffffff,.64);S.add(A);
 const L=new THREE.DirectionalLight(0xffffff,.48);L.position.set(-200,520,260);L.castShadow=true;
-L.shadow.mapSize.set(2048,2048);Object.assign(L.shadow.camera,{left:-340,right:340,top:330,bottom:-330,near:50,far:1100});L.shadow.bias=-.001;L.shadow.normalBias=1.6;S.add(L);
+// Without a graphics card, or with it switched off in the browser, the processor draws everything: start light.
+const gl=R.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info'),weak=!!info&&/swiftshader|llvmpipe|basic render|software/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
+L.shadow.mapSize.setScalar(weak?1024:2048);Object.assign(L.shadow.camera,{left:-340,right:340,top:330,bottom:-330,near:50,far:1100});L.shadow.bias=-.001;L.shadow.normalBias=1.6;S.add(L);
 const V3=THREE.Vector3,Q4=THREE.Quaternion,box=new THREE.BoxGeometry(1,1,1),o=new THREE.Object3D(),k=new THREE.Color();
 const rnd=(a,b=0)=>{const n=Math.sin(a*12.9898+b*78.233)*43758.5453;return n-Math.floor(n)};
 const clamp=v=>Math.min(1,Math.max(0,v)),smooth=v=>{v=clamp(v);return v*v*(3-2*v)};
@@ -704,19 +706,22 @@ async function leave(){
   const id=++run;clock=null;playing=showing=false;role=null;net=null;queue=[];busy=false;drag=null;selected=[];hud.hidden=true;gloom(0);hush=hushAt=0;warNow=0;$('end').hidden=true;$('toast').hidden=true;nearTo=0;if(still)near=0;el.tabIndex=-1;el.style.cursor='';
   await loadDeck(null);if(id!==run)return;if(!cards.size)fill(shuffle(buildDeck()));for(const u of cards.values())u.front.material=lit;decorate();
 }
-let before=0,drawn=0,slow=0,seenFrames=0,sharp=Math.min(devicePixelRatio,2);
+let before=0,drawn=0,slow=0,seenFrames=0,sharp=weak?.75:Math.min(devicePixelRatio,2);if(weak)R.setPixelRatio(sharp);
 // If frames keep coming late while something moves, draw fewer pixels, a step at a time.
 // If even the last step does not help, the phone or browser limits the frames itself, so the picture gets sharp again.
-let pacing=true;
+let pacing=!weak,spent=0,first=0;
+// Fast screens (120, 144, 165 Hz...) get every second, third or fourth frame, always evenly spaced, so a movement never stutters.
+let period=16.7,every=1,frame=0,shadowTurn=0;
+function even(raw){if(raw>2&&raw<30)period+=(raw-period)*.06;if(++frame%24===0)every=Math.max(1,Math.floor(17.4/period));return frame%every===0}
 function pace(gap){
   if(!pacing||gap>120)return; // a pause, not a slow frame
-  seenFrames++;if(gap>24)slow++;if(seenFrames<45)return;
-  const late=slow>20;seenFrames=slow=0;if(!late)return;
-  if(sharp>.75)sharp=Math.max(.75,sharp-(sharp>1?.35:.25));else{sharp=Math.min(devicePixelRatio,1.3);pacing=false}
+  spent+=gap;seenFrames++;if(gap>Math.max(22,every*period*1.4))slow++;if(seenFrames<45)return;
+  const late=slow>12,mean=spent/seenFrames;seenFrames=slow=spent=0;if(!late)return;first=first||mean;
+  if(sharp>.75)sharp=Math.max(.75,sharp-(sharp>1?.35:.25));else{pacing=false;if(mean<first*.88)return;sharp=Math.min(devicePixelRatio,1.3)} // fewer pixels did help, so keep them
   R.setPixelRatio(sharp);dirty=true;
 }
 function tick(n){
-  const raw=n-before,dt=Math.min(100,raw);before=now=n;for(let i=timers.length-1;i>=0;i--)if(timers[i].at<=now)timers.splice(i,1)[0].r();
+  const raw=n-before,dt=Math.min(100,raw),mine=even(raw);before=now=n;for(let i=timers.length-1;i>=0;i--)if(timers[i].at<=now)timers.splice(i,1)[0].r();
   for(const u of cards.values())if(u.mv){move(u);dirty=shade=true}
   for(let i=fx.length-1;i>=0;i--){dirty=true;if(!fx[i]())fx.splice(i,1)}
   burn();shine();turnLight();runClock();if(places.tick(n,still,(1-gloomNow)*(1-hush),playing&&seen&&seen.ai.hand.length?Math.min(40,seen.ai.hand.length>1?HX*1.25/(seen.ai.hand.length-1):0)*(seen.ai.hand.length-1)/2+29:null,!P&&sharp>=Math.min(devicePixelRatio,2)?30:62))dirty=true; // smoother hands where the device keeps up
@@ -724,10 +729,10 @@ function tick(n){
   if(gloomNow!==gloomTo){gloomNow=still||Math.abs(gloomTo-gloomNow)<.02?gloomTo:gloomNow+(gloomTo-gloomNow)*Math.min(1,dt/120);look();dirty=true}
   if(Blocks.more)dirty=true;
   if(near!==nearTo){near=nearTo>near?Math.min(nearTo,near+dt/1100):Math.max(nearTo,near-dt/1100);look();counts();dirty=true}
-  else if(!playing&&!showing&&!still&&n-drawn>12){look();dirty=true;
+  else if(!playing&&!showing&&!still&&mine){look();dirty=true;
     if(n>flipAt&&cards.size){flipAt=n+1400;const i=Math.floor(Math.random()*18),u=[...cards.values()][i];if(u&&!u.mv){facing[i]=!facing[i];go(u,ring(i,facing[i]),{force:true,dur:620,arc:64})}}}
   if(!playing&&!document.hidden&&Wares.draw(R,n,still))dirty=true;
-  if(dirty&&!document.hidden){if(shade)R.shadowMap.needsUpdate=true;shade=false;drawn=n;cull();R.setViewport(0,0,VW,VH);R.clear();R.render(S,C);if(logoBox&&logoBox.height&&!playing)drawLogo();Blocks.draw(R,n,VW,VH,still,playing);dirty=false;pace(raw)}
+  if(dirty&&mine&&!document.hidden){if(shade&&(playing||showing||++shadowTurn%3===0)){R.shadowMap.needsUpdate=true;shade=false}const gap=n-drawn;drawn=n;cull();R.setViewport(0,0,VW,VH);R.clear();R.render(S,C);if(logoBox&&logoBox.height&&!playing)drawLogo();Blocks.draw(R,n,VW,VH,still,playing);dirty=false;pace(gap)}
 }
 fromHash();
 requestAnimationFrame(function loop(n){tick(n);requestAnimationFrame(loop)});
