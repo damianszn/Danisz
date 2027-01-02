@@ -157,10 +157,10 @@ function poses(v){
   // pile: the last three cards fan out, so you can see what a 3 would copy
   const n=v.pile.length,src=copied(v.pile),at=src?v.pile.indexOf(src):n;v.pile.forEach((c,i)=>{const d=n-1-i,a=i>at?d*.07:d===0?0:d===1?.27:d===2?.52:.52+(rnd(i,5)-.5)*.16,px=40,pz=55;
     // the card a 3 copies stays out on the left, so its number can be read
-    if(c===src)return put(c,lie(P?-26:-46,i*PITCH,Z.mid-4,0,true));
+    if(c===src)return put(c,lie(P?-20:-46,i*PITCH,Z.mid-4,0,true));
     put(c,lie(px-Math.cos(a)*px-Math.sin(a)*pz*.55,i*PITCH,Z.mid+Math.sin(a)*px*.35,a,true,d<5))});
-  let j=0;const batches=[];v.cutBatches.forEach(b=>{for(let q=0;q<b.count;q++)batches.push([b.angle,q===b.count-1])});
-  v.discardOut.forEach((c,i)=>{const[a,last]=batches[i]||[90,true];put(c,lie(-DX+(rnd(i,11)-.5)*6,i*PITCH*.8,Z.mid+(rnd(i,13)-.5)*6,(a-90)*Math.PI/180,false,last||i===v.discardOut.length-1))});
+  let j=0;const batches=[];v.cutBatches.forEach(b=>{for(let q=0;q<b.count;q++)batches.push([b.angle,q===0,b.count-1-2*q])});
+  v.discardOut.forEach((c,i)=>{const[a0,last,swap]=batches[i]||[90,true,0],a=P?90+(a0-90)*.12:a0;put(c,lie(-DX+(rnd(i,11)-.5)*6,(i+swap)*PITCH*.8,Z.mid+(rnd(i,13)-.5)*6,(a-90)*Math.PI/180,false,last||i===v.discardOut.length-1))});
   for(const[w,z]of[['player',Z.me],['ai',Z.ai]]){
     const st=v[w],show=v.winner&&v.winner!==w;
     st.faceDown.forEach(c=>{const covered=st.faceUp.some(f=>f.slot===c.slot);put(c,lie((c.slot-1)*SX-(covered?4:0),0,z-(covered?3:0),0,show&&!covered,true,LAID))});
@@ -184,8 +184,8 @@ const wait=ms=>new Promise(r=>timers.push({at:now+ms,r}));
 function go(u,to,opt={}){
   const t=u.to;if(t&&!opt.drop&&!opt.force&&t.p.distanceTo(to.p)<.05&&Math.abs(t.q.dot(to.q))>.99999&&t.s===to.s){if(t.full!==to.full&&!u.mv)detail(u,to.full);u.to=to;return 0}
   u.to=to;detail(u,true);
-  const p=u.g.position.clone(),dist=p.distanceTo(to.p),dur=opt.dur||(opt.drop?720:Math.min(520,200+dist*.9));
-  u.mv={p,q:u.g.quaternion.clone(),s:u.g.scale.x,t0:now+(opt.delay||0),dur,drop:!!opt.drop,arc:opt.arc??Math.min(46,dist*.16),hit:opt.hit};
+  const p=u.g.position.clone(),dist=p.distanceTo(to.p),flip=Math.abs(u.g.quaternion.dot(to.q))<.75,high=!opt.drop&&(flip||dist>110),dur=opt.dur||(opt.drop?720:Math.min(560,(high?260:200)+dist*.9));
+  u.mv={p,q:u.g.quaternion.clone(),s:u.g.scale.x,t0:now+(opt.delay||0),dur,drop:!!opt.drop,high,path:opt.path,arc:opt.arc??(flip?Math.max(44,Math.min(56,dist*.2)):Math.min(46,dist*.16)),hit:opt.hit};
   return(opt.delay||0)+dur;
 }
 // The put-down from the test card: wind up, hang flat over the slot, drop, bounce.
@@ -196,12 +196,49 @@ function dropY(a,b,q){const top=Math.max(a,b)+34,hang=b+58;
   const v=(q-.78)/.22;return b+6*4*v*(1-v)*(1-v*.5)}
 function move(u){
   const m=u.mv,q=clamp((now-m.t0)/m.dur);if(now<m.t0)return;
-  const e=m.drop?smooth(q/.56):smooth(q);
+  if(m.path){m.path(q,u.g);if(q>=1){u.mv=null;detail(u,u.to.full)}return}
+  const e=m.drop?smooth(q/.56):m.high?smooth((q-.14)/.74):smooth(q),y=u.to.p.y;
   u.g.position.lerpVectors(m.p,u.to.p,e);
-  u.g.position.y=m.drop?dropY(m.p.y,u.to.p.y,q):u.g.position.y+m.arc*4*e*(1-e);
-  u.g.quaternion.copy(m.q).slerp(u.to.q,m.drop?smooth((q-.05)/.45):e);u.g.scale.setScalar(m.s+(u.to.s-m.s)*e);
+  u.g.position.y=m.drop?dropY(m.p.y,y,q):m.high?(v=>v+(y-v)*smooth((q-.66)/.34))(m.p.y+(Math.max(m.p.y,y)+m.arc-m.p.y)*smooth(q/.3)):u.g.position.y+m.arc*4*e*(1-e);
+  u.g.quaternion.copy(m.q).slerp(u.to.q,m.drop?smooth((q-.05)/.45):m.high?smooth((q-.2)/.52):e);u.g.scale.setScalar(m.s+(u.to.s-m.s)*e);
   if(m.hit&&q>=.78){m.hit();m.hit=null}
   if(q>=1){u.mv=null;u.g.position.copy(u.to.p);u.g.quaternion.copy(u.to.q);detail(u,u.to.full)}
+}
+// Cards that lie on each other move as one block, or they would cut through each other. Returns a path for each card.
+const spin=new Q4(),spun=new V3(),near2=(p,x,w=70)=>Math.abs(p.x-x)<w&&Math.abs(p.z-Z.mid)<48;
+function block(list,ends,arc){ // turns a pile over sideways, from where it lies to `ends`
+  const ys=list.map(u=>u.g.position.y),c0=(Math.min(...ys)+Math.max(...ys))/2,ye=ends.map(e=>e.p.y),c1=(Math.min(...ye)+Math.max(...ye))/2,x1=ends.reduce((a,e)=>a+e.p.x,0)/ends.length,flat=turn(-Math.PI/2,0,false);
+  return list.map((u,i)=>{const p0=u.g.position.clone(),q0=u.g.quaternion.clone(),off=ys[i]-c0,end=c1-ye[i],to=ends[i],rest=new Q4().setFromAxisAngle(AZ,Math.PI).invert().multiply(to.q).multiply(flat.clone().invert()),yaw=new Q4();
+    return(q,g)=>{const a=smooth(q/.24),e=smooth((q-.2)/.8);if(e<=0){g.position.lerpVectors(p0,spun.set(0,p0.y,Z.mid),a);g.quaternion.copy(q0).slerp(flat,a);return}
+      spin.setFromAxisAngle(AZ,Math.PI*e);spun.set(0,off+(end-off)*e,0).applyQuaternion(spin);
+      g.position.set(x1*e+spun.x+(to.p.x-x1)*e,c0+(c1-c0)*e+arc*4*e*(1-e)+spun.y,Z.mid+(to.p.z-Z.mid)*e);g.quaternion.copy(spin).multiply(yaw.identity().slerp(rest,e)).multiply(flat);g.scale.setScalar(1)}});
+}
+// A pile taken into a hand: it tips over as one block in front of that hand, then the cards slide to their places side by side.
+function scoop(list,ends){
+  const n=list.length,c0=new V3(),c1=new V3();list.forEach((u,i)=>{c0.add(u.g.position);c1.add(ends[i].p)});c0.divideScalar(n);c1.divideScalar(n);c1.y+=26;c1.z*=.9;
+  const whole=ends[n>>1].q.clone().multiply(lie(0,0,0,0,true).q.invert()),none=new Q4();
+  return list.map((u,i)=>{const p0=u.g.position.clone(),q0=u.g.quaternion.clone(),s0=u.g.scale.x,off=p0.clone().sub(c0),mid=new V3(),q1=new Q4();
+    return(q,g)=>{const a=smooth(q/.6),b=smooth((q-.55)/.45);spin.copy(none).slerp(whole,smooth((q-.12)/.46));mid.copy(off).applyQuaternion(spin).add(spun.lerpVectors(c0,c1,a));mid.y+=50*4*a*(1-a);
+      q1.copy(spin).multiply(q0);g.position.copy(mid).lerp(ends[i].p,b);g.quaternion.copy(q1).slerp(ends[i].q,b);g.scale.setScalar(s0+(ends[i].s-s0)*b)}});
+}
+// Brings every card back into one deck: first all of them turn face down, then each flies on a level of its own.
+let gathering=0;
+async function gather(id){gathering++;try{return await collect(id)}finally{gathering--}}
+async function collect(id){
+  const L=[...cards.values()],end=(u,p,q)=>({p,q,s:u.g.scale.x,full:true}),start=(u,to,path,dur)=>go(u,to,{path,dur,force:true}),up=u=>nz.set(0,0,1).applyQuaternion(u.g.quaternion).y;
+  for(const u of L){u.mv=null}
+  const swing=(list,pivot,angle,lift)=>{for(const u of list){const p0=u.g.position.clone().sub(pivot),q0=u.g.quaternion.clone(),at=(e,g)=>{spin.setFromAxisAngle(AX,angle*e);g.position.copy(p0).applyQuaternion(spin).add(pivot);g.position.y+=lift*e;g.quaternion.copy(spin).multiply(q0)},g={position:new V3(),quaternion:new Q4()};at(1,g);start(u,end(u,g.position,g.quaternion),(q,t)=>at(smooth(q),t),340)}};
+  const mine=L.filter(u=>u.g.position.z>200),foe=L.filter(u=>u.g.position.z<-205),pile=L.filter(u=>near2(u.g.position,0)&&up(u)>0).sort((a,b)=>a.g.position.y-b.g.position.y),rest=L.filter(u=>up(u)>0&&!mine.includes(u)&&!foe.includes(u)&&!pile.includes(u));
+  const tiltNow=u=>{const n=nz.set(0,0,1).applyQuaternion(u.g.quaternion);return Math.atan2(n.z,n.y)}; // from up (0) towards the viewer
+  if(mine.length)swing(mine,new V3(0,60,262),Math.PI-tiltNow(mine[0]),60);
+  if(foe.length){const a=tiltNow(foe[0]);swing(foe,new V3(0,38,-232),a<0?-Math.PI-a:Math.PI-a,40)}
+  if(pile.length){const top=pile.length-1,ends=pile.map((u,i)=>{const e=lie(0,0,Z.mid,0,false);e.p.y=pile[top-i].g.position.y;return e});block(pile,ends,70).forEach((f,i)=>start(pile[i],ends[i],f,340))}
+  for(const u of rest)go(u,end(u,u.g.position.clone(),u.g.quaternion.clone().multiply(turn(0,0,true))),{force:true,dur:320,arc:46});
+  if(mine.length||foe.length||pile.length||rest.length){await wait(350);if(id!==run)return null}
+  L.sort((a,b)=>a.g.position.y-b.g.position.y);
+  L.forEach((u,i)=>{const to=stack(i),p0=u.g.position.clone(),q0=u.g.quaternion.clone(),s0=u.g.scale.x,y=Math.max(30,L[0].g.position.y)+i*3.4;
+    start(u,to,(q,g)=>{const e=smooth((q-.22)/.52);g.position.lerpVectors(p0,to.p,e);g.position.y=(v=>v+(to.p.y-v)*smooth((q-.68)/.32))(p0.y+(y-p0.y)*smooth(q/.34));g.quaternion.copy(q0).slerp(to.q,e);g.scale.setScalar(s0+(1-s0)*smooth(q/.34))},600)});
+  await wait(620);return id===run?L:null;
 }
 let sounded=false,puffAt=0;const puffs=[];for(let i=0;i<30;i++){const a=i/30*Math.PI*2+rnd(i,1)*.15;puffs.push({x:Math.max(-40,Math.min(40,Math.cos(a)*60)),z:Math.max(-55,Math.min(55,Math.sin(a)*78)),vx:Math.cos(a)*(30+rnd(i,2)*50),vz:Math.sin(a)*(30+rnd(i,3)*50),vy:50+rnd(i,4)*60,s:1.8+rnd(i,5)*2,c:i%4?'#4b7a41':'#d9a066'})}
 const puff=build(puffs.map(v=>({x:0,y:0,z:0,w:1,h:1,d:1,c:v.c})),true);puff.frustumCulled=false;puff.visible=false;S.add(puff);
@@ -355,12 +392,12 @@ function timeUp(){
 function runClock(){
   const on=timed()&&!gameState.winner&&!!gameState.turn;if(glassG.visible!==on){glassG.visible=on;dirty=shade=true}
   const e=$('nClock');if(!on||!clock){if(!e.hidden){e.hidden=true;dirty=true}if(!on)clock=null;return}
-  const left=Math.max(0,clock.end-now),sec=Math.ceil(left/1000),x=-(HX-(P?28:42)),q=clamp((now-flipT)/620);
-  if(turnG.userData.q!==q||turnG.position.x!==x){turnG.userData.q=q;turnG.position.set(x,(P?30:38)+(still?0:Math.sin(Math.PI*q)*26),glassFrom+(glassZ-glassFrom)*(still?1:smooth(q)));glassG.rotation.z=still?0:Math.PI*(1-smooth(q));turnG.scale.setScalar(P?.9:1.2);turnG.rotation.x=-tilt*.85; // it leans back, so you see it from the front
+  const left=Math.max(0,clock.end-now),sec=Math.ceil(left/1000),x=-(HX-(P?13:36)),q=clamp((now-flipT)/620);
+  if(turnG.userData.q!==q||turnG.position.x!==x){turnG.userData.q=q;turnG.position.set(x,(P?30:38)+(still?0:Math.sin(Math.PI*q)*26),glassFrom+(glassZ-glassFrom)*(still?1:smooth(q)));glassG.rotation.z=still?0:Math.PI*(1-smooth(q));turnG.scale.setScalar(P?.7:1.1);turnG.rotation.x=-tilt*.85; // it leans back, so you see it from the front
     dirty=shade=true}
   const f=left/MINUTE,mark=Math.ceil(f*240);if(mark!==sandAt){sandAt=mark;pour(f,left>0)}
   if(e.dataset.s!==sec+''){e.dataset.s=sec;e.textContent=sec;e.classList.toggle('hurry',sec<=10)}
-  if(e.hidden||dirty){e.hidden=false;pin.set(x,0,turnG.position.z+(P?46:56)).project(C);e.style.transform=`translate(${((pin.x+1)/2*VW).toFixed(1)}px,${((1-pin.y)/2*VH).toFixed(1)}px) translate(-50%,-50%)`}
+  if(e.hidden||dirty){e.hidden=false;pin.set(x,0,turnG.position.z+(P?40:54)).project(C);e.style.transform=`translate(${((pin.x+1)/2*VW).toFixed(1)}px,${((1-pin.y)/2*VH).toFixed(1)}px) translate(-50%,-50%)`}
   if(clock.who==='player'&&sec<=10&&sec<lastTick+1&&sec>0){lastTick=sec-1;try{sfxTone(sec<=3?880:660,.05,'square',0,.035)}catch(e){}}
   if(now>=clock.fire)timeUp();
 }
@@ -385,11 +422,17 @@ const isSel=c=>selected.some(s=>s.id===c.id);
 const snap=()=>({deck:[...gameState.deck],pile:[...gameState.pile],discardOut:[...gameState.discardOut],cutBatches:[...gameState.cutBatches],winner:gameState.winner,war:gameState.war&&!gameState.winner?gameState.war.round||1:0,player:copy(gameState.player),ai:copy(gameState.ai)});
 const copy=p=>({hand:[...p.hand],faceUp:[...p.faceUp],faceDown:[...p.faceDown]});
 function show(v,opt={}){
-  seen=v;const m=poses(v),src=copied(v.pile);let end=0,i=0;glowOn(src,opt.drop&&src?600+opt.drop.length*130-130:0);
-  const order=[...m.keys()].filter(id=>{const a=cards.get(id).to,b=m.get(id);return!a||a.p.distanceTo(b.p)>30}).sort((a,b)=>m.get(a).p.y-m.get(b).p.y);
+  const apart=opt.drop&&opt.drop.length>1&&cards.get(opt.drop[0]).g.position.z<-200?210:150; // cards played together follow each other, far enough apart to turn over
+  seen=v;const m=poses(v),src=copied(v.pile);let end=0,i=0;glowOn(src,opt.drop&&src?600+opt.drop.length*apart-apart:0);
+  const was=id=>cards.get(id).g.position,swept=v.discardOut.map(c=>c.id).filter(id=>near2(was(id),0,58)).sort((a,b)=>was(a).y-was(b).y);
+  if(swept.length){const L=swept.map(id=>cards.get(id)),ends=swept.map(id=>m.get(id));block(L,ends,90).forEach((path,i)=>{end=Math.max(end,go(L[i],ends[i],{path,dur:560,force:true}))})}
+  const taken=[...m.keys()].filter(id=>near2(was(id),0,58)&&Math.abs(m.get(id).p.z)>200).sort((a,b)=>was(a).y-was(b).y);
+  if(taken.length>1){const L=taken.map(id=>cards.get(id)),ends=taken.map(id=>m.get(id));scoop(L,ends).forEach((path,i)=>{end=Math.max(end,go(L[i],ends[i],{path,dur:760,force:true}))})}else taken.length=0;
+  const key=id=>near2(was(id),0,58)&&!near2(m.get(id).p,0,58)?900-was(id).y:m.get(id).p.y,keys0=new Map([...m.keys()].map(id=>[id,key(id)]));
+  const order=[...m.keys()].filter(id=>{const a=cards.get(id).to,b=m.get(id);return!taken.includes(id)&&!swept.includes(id)&&(!a||a.p.distanceTo(b.p)>30)}).sort((a,b)=>keys0.get(a)-keys0.get(b));
   const rank=new Map(order.map((id,n)=>[id,n])),gap=opt.gap??Math.min(70,500/Math.max(1,order.length));
-  for(const[id,p]of m){const u=cards.get(id),n=opt.drop?opt.drop.indexOf(id):-1;
-    end=Math.max(end,n>=0?go(u,p,{drop:true,delay:n*130,hit:n===opt.drop.length-1?()=>{thud();if(opt.hit)opt.hit()}:null}):go(u,p,{delay:src&&src.id===id&&opt.drop?470+opt.drop.length*130:rank.has(id)?rank.get(id)*gap:0,arc:opt.arc}))}
+  for(const[id,p]of m){if(swept.includes(id)||taken.includes(id))continue;const u=cards.get(id),n=opt.drop?opt.drop.indexOf(id):-1;
+    end=Math.max(end,n>=0?go(u,p,{drop:true,delay:n*apart,hit:n===opt.drop.length-1?()=>{thud();if(opt.hit)opt.hit()}:null}):go(u,p,{delay:src&&src.id===id&&opt.drop?470+opt.drop.length*apart:rank.has(id)?rank.get(id)*gap:0,arc:opt.arc}))}
   paint();return wait(end+20);
 }
 function paint(){ // greyed cards in Easy, as in the game
@@ -414,9 +457,9 @@ function ui(){
   set('flag',!gameState.winner&&(war||gameState.forceMax!==null),war?t('battle',{n:gameState.war.round||1,turn:t(gameState.turn==='player'?'turnYou':'turnAI')}):t('forceConstraint'));
   const mine=myTurn(),stuck=!choosing&&pile>0&&((zone.zone==='hand'||zone.zone==='faceUp')&&!zone.cards.some(c=>canPlayGroup(gameState,c.rank)));
   const wasPlay=document.activeElement===$('play')||document.activeElement===$('take');
-  set('play',!empty&&!gameState.winner&&!choosing&&zone.zone!=='faceDown',t('btnPlay'));$('play').disabled=!mine||!selected.length;
+  set('play',mine&&!gameState.winner&&!choosing&&zone.zone!=='faceDown',t('btnPlay'));$('play').disabled=!mine||!selected.length;
   const canTake=(pile>0||choosing)&&(mode()!=='nightmare'||stuck||choosing);
-  set('take',!empty&&!gameState.winner,t(choosing?'btnCancel':'btnTake'));$('take').disabled=!mine||!canTake;$('take').classList.toggle('pulse',mine&&stuck);
+  set('take',mine&&!gameState.winner,t(choosing?'btnCancel':'btnTake'));$('take').disabled=!mine||!canTake;$('take').classList.toggle('pulse',mine&&stuck);
   if(wasPlay&&document.activeElement===document.body)el.focus();
   const over=!!gameState.winner&&!busy;hud.classList.toggle('over',over);set('end',over);$('endWord').dataset.vt=gameState.winner==='player'?'win':'lose';$('endWord').textContent=t(gameState.winner==='player'?'victory':'defeat');$('endTurns').textContent=t('turnsSubtitle',{n:gameState.turnCount});
   $('again').textContent=t('btnReplay');$('leave').textContent=t('btnBackToMode');
@@ -424,12 +467,14 @@ function ui(){
 }
 const pin=new V3();
 // The card counts are part of the felt: under the deck and the cut cards, and to the right of the pile.
+const TOLD={fr:['tas','main'],nl:['stapel','hand'],pl:['stos','ręka'],en:['pile','hand']};
 let painted='',counted=null;
-function paint(deck,pile,cut){
-  const key=[deck,pile,cut,P,lang].join();if(key===painted)return;painted=key;const list=[],u=P?3:4;
+function paintCounts(deck,pile,cut,foe){
+  const key=[deck,pile,cut,foe,P,lang].join();if(key===painted)return;painted=key;const list=[],u=P?3:4;
   const put=(lines,x,z,u)=>Blocks.runs(lines,(a,b,w)=>list.push({x:x+(a+w/2)*u,y:0,z:z-(b+.5)*u,w:w*u,h:1.4,d:u,c:'#f0c65c'}));
   if(deck)put([String(deck)],P?135:DX,P?80:76,u);
-  if(pile)put(P?[...String(pile)]:[String(pile)],P?55:96,P?Z.mid-36:Z.mid,u);
+  if(foe){put([String(foe)],P?-138:-148,P?Z.ai:Z.ai-8,u);if(!P)put([Blocks.plain(TOLD[lang]?TOLD[lang][1]:'hand')],-148,Z.ai+17,2)}
+  if(pile){const x=P?54:(pile>9?78:72);put(P?[...String(pile)]:[String(pile)],x,P?Z.mid-36:Z.mid-6,u);if(!P)put([Blocks.plain(TOLD[lang]?TOLD[lang][0]:'pile')],lang==='nl'?84:78,Z.mid+19,2)}
   if(cut){put([String(cut)],P?-135:-DX,P?80:76,u);if(!P)put([Blocks.plain(t('cutCount',{n:''}))],-DX,99,2)}
   if(counted){S.remove(counted);counted.material.dispose();counted.dispose();counted=null}
   if(list.length){counted=build(list);S.add(counted)}
@@ -439,12 +484,13 @@ function paint(deck,pile,cut){
 function counts(){
   if(!playing)return;const v=seen||gameState,hide=mode()==='nightmare',n=(id,val,x,y,z)=>{const e=$(id);e.hidden=val===null||!!gameState.winner||!gameState.turn;if(e.hidden)return;e.textContent=val;pin.set(x,y,z).project(C);
     e.style.transform=`translate(${((pin.x+1)/2*VW).toFixed(1)}px,${((1-pin.y)/2*VH).toFixed(1)}px) translate(-50%,-50%)`};
-  const on=!gameState.winner&&gameState.turn;paint(on?v.deck.length:0,on&&!hide?v.pile.length:0,on?v.discardOut.length:0);
-  const who=role&&net.name;let name=v.ai.hand.length&&!hide?String(v.ai.hand.length):null;
-  if(who){const b=getBanner(net.banner);name=who+(name?` (${name})`:'');const e=$('nAi'),c=net.ranked&&net.elo!=null?eloTier(net.elo).color:'#fff';
+  const on=!gameState.winner&&gameState.turn;paintCounts(on?v.deck.length:0,on&&!hide?v.pile.length:0,on?v.discardOut.length:0,on&&!hide&&!(role&&net.name)?v.ai.hand.length:0);
+  const who=role&&net.name;let name=null,left=v.ai.hand.length&&!hide?v.ai.hand.length:0;
+  if(who){const b=getBanner(net.banner);name=who+(left?` (${left})`:'');const e=$('nAi'),c=net.ranked&&net.elo!=null?eloTier(net.elo).color:'#fff';
     e.style.color=c;Wares.wear(e,net.banner);e.style.webkitTextStroke=b&&isColorTooClose(c,b.color)?'.5px '+darkenColor(b.color):''}
   else{Wares.wear($('nAi'),null);$('nAi').removeAttribute('style')}
-  n('nAi',name,0,34,-HZ+2);
+  // beside the other player's hand, never on their cards
+  if(P)n('nAi',name,0,96,-HZ-58);else n('nAi',name,-Math.max(208,Math.min(40,left>1?HX*1.25/(left-1):0)*(left-1)/2+150),2,-HZ-32);
 }
 // A picture of a small scene with a see-through background, for the banners.
 function photo(scene,cam,w,h){
@@ -482,6 +528,7 @@ function lay(v,cs){const out=a=>a.filter(c=>!has(cs,c));for(const w of['player',
 async function act(who,fn){
   const id=run;busy=true;const before=snap(),top=pileTop(gameState),pile=[...gameState.pile],res=fn();
   if(!res||!res.ok){busy=false;return false}
+  for(const b of[$('play'),$('take')]){if(document.activeElement===b)el.focus();b.hidden=true}Blocks.stir(); // the buttons are there only on your turn
   if(role==='host')send({who,res,pileTopBefore:top,pileSnapshotBefore:pile});
   await animate(who,res,before,id);if(id===run)settle(id);
   return true;
@@ -568,9 +615,10 @@ function aim(e){pt.set(e.clientX/VW*2-1,1-e.clientY/VH*2);ray.setFromCamera(pt,C
 function under(e){aim(e);const list=[...gameState.player.hand,...gameState.player.faceUp,...gameState.player.faceDown,...gameState.pile.slice(-1)].map(c=>cards.get(c.id).body);
   const h=ray.intersectObjects(list)[0];if(!h)return null;const id=h.object.userData.u.id;return[...gameState.player.hand,...gameState.player.faceUp,...gameState.player.faceDown,...gameState.pile].find(c=>c.id===id)}
 let drag=null;const plane=new THREE.Plane(),spot=new V3();
-el.onpointerdown=e=>{if(!playing||drag)return;keys=false;const c=under(e);drag={id:e.pointerId,c,x:e.clientX,y:e.clientY,on:false};el.setPointerCapture(e.pointerId)};
+const onSpeaker=e=>{const b=places.speaker;if(!b)return false;aim(e);return ray.ray.intersectsBox(b)};
+el.onpointerdown=e=>{if(drag)return;if(!(playing&&under(e))&&onSpeaker(e)){sfxClick();Music.flip();dirty=true;return}if(!playing)return;keys=false;const c=under(e);drag={id:e.pointerId,c,x:e.clientX,y:e.clientY,on:false};el.setPointerCapture(e.pointerId)};
 el.onpointermove=e=>{
-  if(!drag){if(e.pointerType==='mouse'&&playing){const c=under(e);el.style.cursor=c&&!busy?'pointer':''}return}
+  if(!drag){if(e.pointerType==='mouse'&&playing){const c=under(e);el.style.cursor=c&&!busy||!c&&onSpeaker(e)?'pointer':''}else if(!drag&&e.pointerType==='mouse')el.style.cursor=onSpeaker(e)?'pointer':'';return}
   if(e.pointerId!==drag.id||!drag.c)return;
   if(!drag.on){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<9||busy||choosing||gameState.winner)return;
     const inHand=has(gameState.player.hand,drag.c),up=myTurn()&&getActiveZoneCards(gameState.player).zone==='faceUp'&&has(gameState.player.faceUp,drag.c);if(!inHand&&!up)return;
@@ -608,7 +656,7 @@ let gloomNow=0,gloomTo=0;function gloom(v){if(v!==gloomTo){gloomTo=v;dirty=true}
 // An address that ends in #bench, #tavern or #bar shows that place, whatever you own, to look at it.
 const places=Places.make(S);let placeName='bench',looking=null;
 const fromHash=()=>{const h=location.hash.slice(1);looking=Places.names.includes(h)?h:null;setPlace(placeName)};
-function setPlace(n){placeName=Places.names.includes(n)?n:'bench';if(board){const back=places.set(looking||placeName,{P,HX,HZ});if(back)R.setClearColor(back);dirty=shade=true}}
+function setPlace(n){placeName=Places.names.includes(n)?n:'bench';Music.place=looking||placeName;if(board){const back=places.set(looking||placeName,{P,HX,HZ});if(back)R.setClearColor(back);dirty=shade=true}}
 addEventListener('hashchange',fromHash);
 // Only on the test page, never on the live site: two buttons to try the places without buying them.
 if(/(^|\.)githack\.com$|^d\.test$/.test(location.hostname))for(const[n,key]of[['tavern','bgNameTavern'],['bar','bgNameBar']]){
@@ -635,7 +683,7 @@ function size(){
     tz+=((ay0+ay1)/2-(y0+y1)/2)*d*Math.tan(Math.PI/12)*.8;
     d*=1+(Math.max(x1/ax,(y1-y0)/(ay1-ay0))-1)*.7;
   }
-  fit={d,ph,tz};if(playing){if(cards.size)show(snap());ui()}else if(cards.size&&!showing)decorate();look();placeLogo();dirty=shade=true;
+  fit={d,ph,tz};if(playing){if(cards.size&&!gathering)show(snap());ui()}else if(cards.size&&!showing&&!gathering)decorate();look();placeLogo();dirty=shade=true;
 }
 
 /* ---------- The name of the game, in blocks ---------- */
@@ -667,8 +715,11 @@ function fill(list){
 const stack=(i,x=DX)=>lie(x+(rnd(i,3)-.5)*2.4,i*PITCH,Z.mid+(rnd(i,7)-.5)*2.4,0,false,true);
 async function deal(id){
   busy=true;clock=null;warNow=0;selected=[];groupId=null;choosing=false;drag=null;noteUntil=0;$('again').disabled=false;
-  const all=everyCard(gameState);fill(all);sfxShuffle(8);ui();
-  let end=0;all.forEach((c,i)=>{end=Math.max(end,go(cards.get(c.id),stack(i),{delay:i*5,dur:380,arc:70,force:true}))});
+  const goal=poses(snap()),inDeck=new Set(gameState.deck.map(c=>c.id)),dealt=everyCard(gameState).filter(c=>!inDeck.has(c.id)).sort((a,b)=>goal.get(a.id).p.y-goal.get(b.id).p.y),all=[...gameState.deck,...dealt.reverse()];
+  fill(all);sfxShuffle(8);ui();gathering++;let ok;try{ok=await gather(id)}finally{gathering--}if(!ok)return;
+  // every card lies face down now, so each can take its real place in the deck unseen
+  all.forEach((c,i)=>{const u=cards.get(c.id),p=stack(i);u.mv=null;u.g.position.copy(p.p);u.g.quaternion.copy(p.q);u.g.scale.setScalar(1);u.to={...p,full:i>all.length-3};detail(u,i>all.length-3)});
+  const end=0;
   await wait(end+80);if(id!==run)return;await show(snap(),{gap:75});if(id!==run)return;
   settle(id);
 }
@@ -696,15 +747,20 @@ async function enter(match){
   return deal(id);
 }
 // The cards behind the menus: a deck, and a ring of cards that now and then turn over.
-const ring=(i,up)=>{const a=i/18*Math.PI*2,rx=HX*.74,rz=138;return lie(Math.cos(a)*rx,6+i*.25,Math.sin(a)*rz,-a-Math.PI/2+(rnd(i,9)-.5)*.3,up,true,P?.8:1)};
-const facing=[];
-function decorate(){[...cards.values()].forEach((u,i)=>{if(i<18){facing[i]=facing[i]??i%3!==0;go(u,ring(i,facing[i]),{delay:i*18,arc:60})}
-  else{const n=i-18;go(u,n<22?stack(n):n<25?lie((n-23)*26,(n-22)*PITCH,Z.mid,(23-n)*.25,true):stack(n-25,-DX),{delay:i*8})}});dirty=shade=true}
+const ringed=()=>P?8:12,ring=(i,up)=>{const n=ringed()/2,far=i<n,step=P?76:84,x=((far?i:ringed()-1-i)-(n-1)/2)*step,w=(n-1)/2*step,d=far?-1:1,b=(x/w)**2,bend=P?10:24;
+  return lie(x,6,d*(144-bend*b),-d*(2*bend*x/w/w)+(rnd(i,9)-.5)*.06,up,true,P?.78:.8)};
+const facing=[];let piled=null; // the cards from the top of the deck down
+function decorate(){const L=(piled||=[...cards.values()].reverse()).filter(u=>cards.get(u.id)===u),n=ringed(),m=P?1:3,cut=18;let d=0;
+  L.forEach((u,i)=>{if(i<n){facing[i]=facing[i]??i%3!==0;go(u,ring(i,facing[i]),{delay:(d+=45)})}
+    else if(i<n+m)go(u,m===1?lie(0,0,Z.mid,0,true):lie((i-n-1)*26,(i-n)*PITCH,Z.mid,(1-i+n)*.25,true),{delay:(d+=45)});
+    else if(i<n+m+cut)go(u,stack(i-n-m,-DX),{delay:(d+=24)});
+    else go(u,stack(L.length-1-i),{delay:d})});dirty=shade=true}
 let flipAt=3000;
 async function leave(){
   if(role&&window.DaniszOnline)DaniszOnline.leaveGameChannel();
   const id=++run;clock=null;playing=showing=false;role=null;net=null;queue=[];busy=false;drag=null;selected=[];hud.hidden=true;gloom(0);hush=hushAt=0;warNow=0;$('end').hidden=true;$('toast').hidden=true;nearTo=0;if(still)near=0;el.tabIndex=-1;el.style.cursor='';
-  await loadDeck(null);if(id!==run)return;if(!cards.size)fill(shuffle(buildDeck()));for(const u of cards.values())u.front.material=lit;decorate();
+  await loadDeck(null);if(id!==run)return;const fresh=!cards.size;if(fresh){fill(shuffle(buildDeck()));piled=null}for(const u of cards.values())u.front.material=lit;
+  if(!fresh){const L=await gather(id);if(!L)return;piled=L.reverse()}decorate();
 }
 let before=0,drawn=0,slow=0,seenFrames=0,sharp=weak?.75:Math.min(devicePixelRatio,2);if(weak)R.setPixelRatio(sharp);
 // If frames keep coming late while something moves, draw fewer pixels, a step at a time.
@@ -730,7 +786,7 @@ function tick(n){
   if(Blocks.more)dirty=true;
   if(near!==nearTo){near=nearTo>near?Math.min(nearTo,near+dt/1100):Math.max(nearTo,near-dt/1100);look();counts();dirty=true}
   else if(!playing&&!showing&&!still&&mine){look();dirty=true;
-    if(n>flipAt&&cards.size){flipAt=n+1400;const i=Math.floor(Math.random()*18),u=[...cards.values()][i];if(u&&!u.mv){facing[i]=!facing[i];go(u,ring(i,facing[i]),{force:true,dur:620,arc:64})}}}
+    if(n>flipAt&&cards.size){flipAt=n+1400;const i=Math.floor(Math.random()*ringed()),u=piled&&piled[i];if(u&&!u.mv){facing[i]=!facing[i];go(u,ring(i,facing[i]),{force:true,dur:700,arc:60})}}}
   if(!playing&&!document.hidden&&Wares.draw(R,n,still))dirty=true;
   if(dirty&&mine&&!document.hidden){if(shade&&(playing||showing||++shadowTurn%3===0)){R.shadowMap.needsUpdate=true;shade=false}const gap=n-drawn;drawn=n;cull();R.setViewport(0,0,VW,VH);R.clear();R.render(S,C);if(logoBox&&logoBox.height&&!playing)drawLogo();Blocks.draw(R,n,VW,VH,still,playing);dirty=false;pace(gap)}
 }

@@ -151,5 +151,12 @@ function motionSwitch(){
   b.id='motion-toggle-btn';b.type='button';document.getElementById('sfx-toggle-btn').after(b);b.onclick=()=>{Table.setStill(!Table.still);show()};
   const was=window.__applyLang;window.__applyLang=l=>{was(l);show()};show();
 }
-addEventListener('DOMContentLoaded',()=>{motionSwitch();const all=location.hash==='#effects';if(!all)Table.leave();game.scene.start(all?'effects':'menu');if(document.fonts)document.fonts.ready.then(()=>game.scale.resize())});
+// And one for the music of the place.
+const TUNE={fr:'Musique',en:'Music',nl:'Muziek',pl:'Muzyka'};
+function musicSwitch(){
+  const b=document.createElement('button'),show=()=>{b.innerHTML=`<span class="sfx-icon">${Music.off?'🔇':'♪'}</span><span>${TUNE[lang]||TUNE.en}</span>`;b.setAttribute('aria-pressed',String(!Music.off))};
+  b.id='music-toggle-btn';b.type='button';document.getElementById('sfx-toggle-btn').after(b);b.onclick=()=>{Music.setOff(!Music.off);show()};
+  const was=window.__applyLang;window.__applyLang=l=>{was(l);show()};show();
+}
+addEventListener('DOMContentLoaded',()=>{motionSwitch();musicSwitch();const all=location.hash==='#effects';if(!all)Table.leave();game.scene.start(all?'effects':'menu');if(document.fonts)document.fonts.ready.then(()=>game.scale.resize())});
 }
