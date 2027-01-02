@@ -579,7 +579,7 @@
     50%{ transform:rotate(90deg); }
   }
 </style>
-<link rel="stylesheet" href="voxel/voxel.css?v=aac34f20">
+<link rel="stylesheet" href="voxel/voxel.css?v=49152dc0">
 </head>
 <body>
 <div id="game-container"></div>
@@ -2713,8 +2713,8 @@ function getCardDeck(id){ return id ? CARD_DECK_CATALOG.find(d=>d.id===id) || nu
 // cote serveur, voir purchase_background() dans schema.sql. Le banc du parc est
 // gratuit pour tout le monde. Chacun voit son propre lieu, meme en ligne.
 const BACKGROUND_CATALOG = [
-  { id:'tavern', nameKey:'bgNameTavern', price:60 },
-  { id:'bar',    nameKey:'bgNameBar',    price:80 }
+  { id:'tavern', nameKey:'bgNameTavern', price:50 },
+  { id:'bar',    nameKey:'bgNameBar',    price:50 }
 ];
 
 // Ordre d'affichage commun a la boutique ET a l'ecran "Personnalisations"
@@ -2941,8 +2941,8 @@ function sfxDefeat(){
 <script src="voxel/fonts/glyphs.js?v=128e5a54"></script>
 <script src="voxel/blocks.js?v=9a20314c"></script>
 <script src="voxel/wares.js?v=73bedb5a"></script>
-<script src="voxel/places.js?v=ca220a16"></script>
-<script src="voxel/table.js?v=7ee5703b"></script>
+<script src="voxel/places.js?v=227a5c63"></script>
+<script src="voxel/table.js?v=7c436ce6"></script>
 <script src="voxel/scenes.js?v=82bbeb01"></script>
 <script>
 let __resizeSettleTimer = null;

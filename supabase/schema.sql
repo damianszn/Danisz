@@ -393,8 +393,8 @@ begin
   end if;
 
   v_price := case p_background_id
-    when 'tavern' then 60
-    when 'bar' then 80
+    when 'tavern' then 50
+    when 'bar' then 50
     else null
   end;
   if v_price is null then

@@ -596,6 +596,11 @@ const places=Places.make(S);let placeName='bench',looking=null;
 const fromHash=()=>{const h=location.hash.slice(1);looking=Places.names.includes(h)?h:null;setPlace(placeName)};
 function setPlace(n){placeName=Places.names.includes(n)?n:'bench';if(board){const back=places.set(looking||placeName,{P,HX,HZ});if(back)R.setClearColor(back);dirty=shade=true}}
 addEventListener('hashchange',fromHash);
+// Only on the test page, never on the live site: two buttons to try the places without buying them.
+if(/(^|\.)githack\.com$|^d\.test$/.test(location.hostname))for(const[n,key]of[['tavern','bgNameTavern'],['bar','bgNameBar']]){
+  const b=document.createElement('button');b.type='button';b.className='tryplace '+n;b.textContent=t(key).split(' ')[0];b.setAttribute('aria-pressed','false');document.body.append(b);
+  b.onclick=()=>{looking=looking===n?null:n;setPlace(placeName);document.querySelectorAll('.tryplace').forEach(e=>e.setAttribute('aria-pressed',String(e.classList.contains(looking||'-'))))};
+}
 function look(){
   const e=smooth(near),sway=still?.3:Math.sin(now/5200)*.38,a=sway*(1-e),p=fit.ph*e+.66*(1-e),d=fit.d*(e+(P?.82:.72)*(1-e));
   const lamp=(1-gloomNow)*(1-hush);A.intensity=(.3+.34*e)*lamp;L.intensity=(.2+.28*e)*lamp; // the table is dimmer behind the menus
