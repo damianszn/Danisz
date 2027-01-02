@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="voxel/card-192.png?v=9cd007c1">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>const Phaser={Display:{Color:{HexStringToColor(h){const n=parseInt(h.slice(1),16);return{red:n>>16,green:n>>8&255,blue:n&255,color:n}}}}};</script>
-<script src="js/account.js?v=a18c0d68"></script>
+<script src="js/account.js?v=0393ef93"></script>
 <script src="js/online.js?v=2473e256"></script>
 <style>
   html,body{margin:0;padding:0;background:#2e4928;overflow:hidden;font-family:'VT323',monospace;}
@@ -329,30 +329,6 @@
   #online-join-btn:disabled{ opacity:0.6; cursor:default; }
   #online-join-error{ flex-basis:100%; color:#ff5f5f; font-size:14px; min-height:1em; }
 
-  /* Tutoriel : overlay DOM (pas de canvas ici, plus simple pour du texte +
-     images qui defile) avec des vraies images de cartes (assets/cards/) --
-     coherent avec le reste (compte, code d'invitation) qui vit deja hors
-     Phaser. */
-  #tutorial-overlay{
-    display:none;
-    position:fixed; inset:0; z-index:15000;
-    background:rgba(0,0,0,0.65);
-    align-items:center; justify-content:center;
-  }
-  #tutorial-overlay.open{ display:flex; }
-  #tutorial-modal{
-    position:relative;
-    background:#152018; border:1px solid rgba(215,164,92,0.5); border-radius:10px;
-    width:min(640px, 92vw); max-height:88vh; overflow-y:auto;
-    padding:26px 24px 18px; box-sizing:border-box;
-    color:#e9ddc8; font-family:'VT323',monospace;
-  }
-  #tutorial-close-btn{
-    position:absolute; top:12px; right:14px; background:transparent; border:none;
-    color:#e9ddc8; font-size:24px; cursor:pointer; line-height:1; opacity:0.8;
-  }
-  #tutorial-close-btn:hover{ opacity:1; }
-
   /* Politique de confidentialite : meme habillage overlay que le tutoriel
      (fond sombre + modale centree scrollable), plus adapte a un pave de
      texte legal qu'a un popup court. */
@@ -461,102 +437,6 @@
   .shop-soon{ font-size:15px; color:#8a95a0; margin-bottom:10px; }
   #privacy-lang-note{ font-style:italic; color:#9aa8b0; font-size:14px; }
 
-  .tutorial-slide{ display:none; min-height:280px; }
-  .tutorial-slide.active{ display:block; }
-  .tutorial-slide-title{
-    font-family:'Press Start 2P', monospace; font-size:19px; color:#ffd23f;
-    margin:0 0 18px; padding-right:20px;
-  }
-  .tutorial-intro{ font-size:19px; line-height:1.5; margin:0 0 8px; color:#e9ddc8; }
-  .tutorial-intro-note{
-    font-size:17px; line-height:1.4; margin:0 0 16px; color:#c9d6c0;
-    background:rgba(215,164,92,0.1); border-left:3px solid rgba(215,164,92,0.5);
-    padding:6px 10px; border-radius:0 4px 4px 0;
-  }
-  .tutorial-bullets{ margin:0; padding-left:22px; font-size:19px; line-height:1.65; }
-  .tutorial-bullets li{ margin-bottom:8px; }
-  .tutorial-illustration{
-    display:flex; align-items:center; justify-content:center; gap:20px;
-    margin-bottom:18px; min-height:110px; flex-wrap:wrap;
-  }
-  .tutorial-mini-card{ width:58px; border-radius:4px; box-shadow:0 2px 6px rgba(0,0,0,0.4); }
-  .tutorial-mini-card.big{ width:90px; }
-
-  /* Petite pioche : 3 dos de carte legerement decales, comme en jeu. */
-  .deck-stack{ position:relative; width:80px; height:78px; }
-  .deck-stack img{ position:absolute; width:58px; border-radius:4px; box-shadow:0 2px 6px rgba(0,0,0,0.4); }
-  .deck-stack img:nth-child(1){ top:8px; left:8px; }
-  .deck-stack img:nth-child(2){ top:4px; left:4px; }
-  .deck-stack img:nth-child(3){ top:0; left:0; }
-  .tutorial-hand-mini{ display:flex; gap:6px; }
-  .tutorial-hand-mini img{ width:52px; border-radius:4px; box-shadow:0 2px 6px rgba(0,0,0,0.4); }
-
-  /* Carte face cachee + face visible legerement decalee derriere : le setup
-     "3 colonnes cachees/visibles" evoque sans redessiner toute la table. */
-  .stacked-pair{ position:relative; width:56px; height:80px; }
-  .stacked-pair img{ position:absolute; width:52px; border-radius:4px; box-shadow:0 2px 6px rgba(0,0,0,0.4); }
-  .stacked-pair .back{ top:6px; left:6px; }
-  .stacked-pair .front{ top:0; left:0; }
-
-  /* Eventail de decoupe, meme esprit visuel que l'ecran de jeu (dos de carte
-     empiles en rotation), en beaucoup plus modeste. */
-  .cut-stack{ position:relative; width:110px; height:90px; margin:0 auto; }
-  .cut-stack img{ position:absolute; width:56px; top:16px; left:26px; border-radius:4px; box-shadow:0 2px 6px rgba(0,0,0,0.4); transform-origin:bottom left; }
-  .cut-stack img:nth-child(1){ transform:rotate(-18deg); }
-  .cut-stack img:nth-child(2){ transform:rotate(-9deg); }
-  .cut-stack img:nth-child(3){ transform:rotate(0deg); }
-  .cut-stack img:nth-child(4){ transform:rotate(9deg); }
-  .cut-stack img:nth-child(5){ transform:rotate(18deg); }
-
-  /* Cadre autour de la rangee de jokers, pour bien la distinguer visuellement
-     de la rangee "normale" juste en dessous. fieldset/legend donne
-     nativement l'encoche avec le mot decoupe dans la bordure, sans code
-     de positionnement manuel. */
-  .tutorial-joker-frame{
-    border:2px solid #ffd23f; border-radius:8px;
-    margin:0 0 18px; padding:16px 12px 4px;
-  }
-  .tutorial-joker-label{
-    padding:0 8px; font-family:'VT323',monospace; font-size:14px;
-    color:#ffd23f; opacity:0.75; letter-spacing:1px; text-transform:uppercase;
-  }
-  .tutorial-card-row{ display:flex; justify-content:center; align-items:flex-start; gap:10px; flex-wrap:wrap; margin-bottom:16px; }
-  .tutorial-card-row .tutorial-mini-card{ width:48px; margin-top:14px; }
-  .tutorial-card-bubble{ display:flex; flex-direction:column; align-items:center; gap:6px; width:80px; }
-  .tutorial-card-bubble img{ width:52px; border-radius:4px; box-shadow:0 2px 6px rgba(0,0,0,0.4); margin-top:14px; }
-  /* 7 et 8 : cartes NORMALES qui ont quand meme une bulle -- pas des jokers.
-     Plutot que de les agrandir (illisible, "pousse" vers la rangee de
-     jokers au-dessus), on les souleve legerement comme une carte
-     preselectionnee en jeu (voir addCardSprite/highlighted) : meme taille
-     que leurs voisines, juste un peu plus haut. */
-  .tutorial-card-bubble.lifted img{ width:48px; margin-top:0; }
-  .tutorial-card-bubble .bubble{
-    background:rgba(12,20,16,0.85); border:1px solid rgba(215,164,92,0.5); border-radius:6px;
-    padding:6px 7px; font-size:13px; line-height:1.3; text-align:center; color:#e9ddc8;
-  }
-  /* Bulle des 7/8 : accent plus froid/discret que le dore des jokers, pour
-     bien marquer que c'est une info secondaire sur une carte normale, pas
-     la regle qui definit un joker. */
-  .tutorial-card-bubble.lifted .bubble{
-    border-color:rgba(138,196,196,0.5);
-  }
-
-  #tutorial-nav{
-    display:flex; align-items:center; justify-content:center; gap:16px;
-    margin-top:14px; padding-top:14px; border-top:1px solid rgba(215,164,92,0.25);
-  }
-  #tutorial-prev-btn, #tutorial-next-btn{
-    background:#2f8f4e; border:1px solid #5fdc7a; color:#1a1008;
-    width:36px; height:36px; border-radius:50%; font-size:18px; cursor:pointer;
-  }
-  #tutorial-prev-btn:disabled, #tutorial-next-btn:disabled{ opacity:0.35; cursor:default; }
-  #tutorial-dots{ display:flex; gap:8px; }
-  .tutorial-dot{
-    width:10px; height:10px; border-radius:50%; background:rgba(233,221,200,0.3);
-    border:none; cursor:pointer; padding:0;
-  }
-  .tutorial-dot.active{ background:#ffd23f; }
-
   /* Ecran "tourne ton telephone" : trop de cartes/elements pour bien tenir
      verticalement, donc plutot que de forcer un mode portrait compresse,
      on demande de passer en paysage sur mobile. Cible specifiquement les
@@ -579,7 +459,7 @@
     50%{ transform:rotate(90deg); }
   }
 </style>
-<link rel="stylesheet" href="voxel/voxel.css?v=dd20907d">
+<link rel="stylesheet" href="voxel/voxel.css?v=5ef518b9">
 </head>
 <body>
 <div id="game-container"></div>
@@ -699,105 +579,6 @@
   <input id="online-join-input" maxlength="6" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false">
   <button id="online-join-btn"></button>
   <div id="online-join-error"></div>
-</div>
-<div id="tutorial-overlay">
-  <div id="tutorial-modal">
-    <button id="tutorial-close-btn">&times;</button>
-
-    <div class="tutorial-slide" data-slide="0">
-      <h3 class="tutorial-slide-title"></h3>
-      <div class="tutorial-illustration">
-        <div class="deck-stack">
-          <img src="assets/cards/back.png"><img src="assets/cards/back.png"><img src="assets/cards/back.png">
-        </div>
-        <div class="tutorial-hand-mini">
-          <img src="voxel/cards/4.png?v=7c28654c"><img src="voxel/cards/7.png?v=ad843d57"><img src="voxel/cards/12-Q.png?v=6c2444be">
-        </div>
-      </div>
-      <ul class="tutorial-bullets"></ul>
-    </div>
-
-    <div class="tutorial-slide" data-slide="1">
-      <h3 class="tutorial-slide-title"></h3>
-      <div class="tutorial-illustration">
-        <div class="stacked-pair"><img class="back" src="assets/cards/back.png"><img class="front" src="voxel/cards/9.png?v=7c0f7af6"></div>
-        <div class="stacked-pair"><img class="back" src="assets/cards/back.png"><img class="front" src="voxel/cards/13-K.png?v=43990f41"></div>
-        <div class="stacked-pair"><img class="back" src="assets/cards/back.png"><img class="front" src="voxel/cards/5.png?v=1a0fa449"></div>
-      </div>
-      <ul class="tutorial-bullets"></ul>
-    </div>
-
-    <div class="tutorial-slide" data-slide="2">
-      <h3 class="tutorial-slide-title"></h3>
-      <p class="tutorial-intro"></p>
-      <p class="tutorial-intro-note"></p>
-      <fieldset class="tutorial-joker-frame">
-        <legend class="tutorial-joker-label"></legend>
-        <div class="tutorial-card-row jokers">
-          <div class="tutorial-card-bubble">
-            <img src="voxel/cards/2.png?v=a8a06012"><div class="bubble"></div>
-          </div>
-          <div class="tutorial-card-bubble">
-            <img src="voxel/cards/3.png?v=f16300ce"><div class="bubble"></div>
-          </div>
-          <div class="tutorial-card-bubble">
-            <img src="voxel/cards/10.png?v=a0557186"><div class="bubble"></div>
-          </div>
-          <div class="tutorial-card-bubble">
-            <img src="voxel/cards/14-A.png?v=4140b0d7"><div class="bubble"></div>
-          </div>
-        </div>
-      </fieldset>
-      <div class="tutorial-card-row normals">
-        <img class="tutorial-mini-card" src="voxel/cards/4.png?v=7c28654c">
-        <img class="tutorial-mini-card" src="voxel/cards/5.png?v=1a0fa449">
-        <img class="tutorial-mini-card" src="voxel/cards/6.png?v=ffc59045">
-        <div class="tutorial-card-bubble lifted">
-          <img src="voxel/cards/7.png?v=ad843d57"><div class="bubble"></div>
-        </div>
-        <div class="tutorial-card-bubble lifted">
-          <img src="voxel/cards/8.png?v=f5a5f19d"><div class="bubble"></div>
-        </div>
-        <img class="tutorial-mini-card" src="voxel/cards/9.png?v=7c0f7af6">
-        <img class="tutorial-mini-card" src="voxel/cards/11-J.png?v=72b00ffb">
-        <img class="tutorial-mini-card" src="voxel/cards/12-Q.png?v=6c2444be">
-        <img class="tutorial-mini-card" src="voxel/cards/13-K.png?v=43990f41">
-      </div>
-    </div>
-
-    <div class="tutorial-slide" data-slide="3">
-      <h3 class="tutorial-slide-title"></h3>
-      <div class="tutorial-illustration">
-        <img class="tutorial-mini-card big" src="voxel/cards/14-A.png?v=4140b0d7">
-      </div>
-      <ul class="tutorial-bullets"></ul>
-    </div>
-
-    <div class="tutorial-slide" data-slide="4">
-      <h3 class="tutorial-slide-title"></h3>
-      <div class="tutorial-illustration">
-        <div class="cut-stack">
-          <img src="assets/cards/back.png"><img src="assets/cards/back.png"><img src="assets/cards/back.png">
-          <img src="assets/cards/back.png"><img src="assets/cards/back.png">
-        </div>
-      </div>
-      <ul class="tutorial-bullets"></ul>
-    </div>
-
-    <div class="tutorial-slide" data-slide="5">
-      <h3 class="tutorial-slide-title"></h3>
-      <div class="tutorial-illustration">
-        <img class="tutorial-mini-card big" src="voxel/cards/8.png?v=f5a5f19d">
-      </div>
-      <ul class="tutorial-bullets"></ul>
-    </div>
-
-    <div id="tutorial-nav">
-      <button id="tutorial-prev-btn">‹</button>
-      <div id="tutorial-dots"></div>
-      <button id="tutorial-next-btn">›</button>
-    </div>
-  </div>
 </div>
 <div id="rotate-overlay">
   <div class="icon">📱</div>
@@ -1199,26 +980,32 @@ const I18N = {
     privacyLangNote: "Cette page est disponible en français uniquement pour le moment.",
     quitGameBtn: "Quitter la partie",
     confirmQuitGame: "Quitter la partie en cours ?",
-    tutorialSlide1Title: "Rythme de jeu",
-    tutorialSlide1Bullets: "Vous jouez chacun votre tour.\nTu poses une ou plusieurs cartes du même rang, de valeur égale ou supérieure à la dernière carte posée.\nTu ne peux pas (ou ne veux pas) jouer ? Tu ramasses tout le tas.\nAprès avoir joué depuis ta main, tu repioches jusqu'à en avoir 3, tant qu'il reste des cartes dans la pioche.",
-    tutorialSlide2Title: "Une fois la pioche vide",
-    tutorialSlide2Bullets: "Chaque joueur a aussi 3 cartes face visible et 3 cartes face cachée, posées devant lui dès le début de partie.\nMain et pioche vides ? Tu joues directement tes cartes face visible.\nCartes face visible épuisées ? Tu joues tes cartes face cachée à l'aveugle, sans connaître leur valeur.\nCarte face cachée injouable ? Tu ramasses le tas ET cette carte.\nPremier à n'avoir plus aucune carte : victoire !",
-    tutorialSlide3Title: "Les cartes",
-    tutorialSlide3Intro: "À part les jokers, toutes les cartes se jouent dans l'ordre normal : à valeur égale ou supérieure à la dernière carte posée.",
-    tutorialSlide3IntroNote: "Même si elles ont un pouvoir, les 7 et 8 doivent être posés dans cet ordre normal, comme n'importe quelle autre carte.",
-    tutorialJokerLabel: "Jokers",
-    tutorialSlide4Title: "Les guerres",
-    tutorialSlide4Bullets: "Jouer un As déclenche une guerre : l'adversaire ne peut plus répondre qu'avec un joker.\nAs : relance la guerre. 3 : copie l'As, la guerre continue.\n2 : reset, la guerre s'arrête. 10 : coupe la pile, tout s'arrête net.\nAucun joker en main ? Tu ramasses tout le tas, la guerre est terminée.",
-    tutorialSlide5Title: "La découpe",
-    tutorialSlide5Bullets: "4 cartes de même valeur d'affilée sur la pile : découpe ! La pile est mise de côté, tu rejoues.\nÇa marche aussi avec 3 cartes identiques + un 3 qui copie la dernière, mais seulement si le 3 est posé en dernier : K K K 3 coupe, K K 3 K ne coupe pas.\nEt comme vu plus haut : un 10 coupe toujours la pile, peu importe ce qu'il y a dessous.",
-    tutorialSlide6Title: "Les 8 et les blocages",
-    tutorialSlide6Bullets: "En 1v1, un 8 passe simplement le tour de l'adversaire.\nPlusieurs 8 d'un coup : chaque 8 en plus du premier te donne un tour bonus.\nEn multijoueur (bientôt), les 8 serviront à bloquer plusieurs adversaires à la fois.",
-    tutorialBubble2: "Reset : n'importe quelle carte peut suivre, une seule fois.",
-    tutorialBubble3: "Copie la carte juste en dessous (ou l'As pendant une guerre).",
-    tutorialBubble10: "Vide la pile d'un coup : tu rejoues immédiatement.",
-    tutorialBubbleA: "Déclenche (ou relance) une guerre.",
-    tutorialBubble7: "La prochaine carte doit valoir 7 ou moins.",
-    tutorialBubble8: "Passe le tour adverse. Plusieurs d'un coup = tours bonus."
+    tutorialBubble2: "Remet tout à zéro : la carte suivante est libre.",
+    tutorialBubble3: "Copie la carte du dessous.",
+    tutorialBubble10: "Coupe la pile, et tu rejoues.",
+    tutorialBubbleA: "Bataille ! On y répond par 2, 3, 10 ou as.",
+    tutorialBubble7: "La carte suivante doit être 7 ou moins.",
+    tutorialBubble8: "Saute le tour adverse. Deux 8 : un tour de plus.",
+    rulesGoal: "Le premier sans cartes gagne.",
+    rulesPlay: "Pose une carte égale ou plus haute. Les cartes pareilles partent ensemble.\nImpossible ? Prends la pile.\nRepioche jusqu'à 3 cartes.\nPlus de pioche ni de main ? Joue tes cartes visibles, puis les cachées à l'aveugle.",
+    rulesPowers: "Pouvoirs",
+    rulesJokers: "2, 3, 10 et as se posent sur tout. Après un 7 : seulement 2 et 3.",
+    rulesCut: "4 pareilles coupent la pile, et tu rejoues. Un 3 compte s'il arrive en dernier.",
+    learnDone: "Tu sais jouer !",
+    learnNo: "Pas celle-là !",
+    learnSteps: ["Pose une carte égale ou plus haute que la pile. Commence par le 5.",
+      "Un roi ! Tu n'as rien d'assez haut : prends la pile.",
+      "Les cartes pareilles partent ensemble. Joue tes deux 9.",
+      "Ton roi bat le valet. Ensuite, tu repioches jusqu'à 3 cartes.",
+      "Un as : bataille ! Seuls 2, 3, 10 et as y répondent. Ton 2 remet tout à zéro.",
+      "Après un 7, il faut 7 ou moins. Joue le 5.",
+      "Le 3 copie la carte du dessous : ici, un valet.",
+      "Le 10 coupe toute la pile, et tu rejoues.",
+      "Le 8 saute le tour adverse.",
+      "Encore à toi ! Joue tes deux dames.",
+      "Quatre pareilles coupent aussi la pile. Ajoute ta dame !",
+      "Fin de partie : plus de pioche ni de main. Joue ta carte visible.",
+      "Ta dernière carte est cachée. Retourne-la à l'aveugle !"]
   },
   nl: {
     logStarterYou: "Jij begint, met de laagste kaart.",
@@ -1410,26 +1197,32 @@ const I18N = {
     privacyLangNote: "Deze pagina is momenteel enkel in het Frans beschikbaar.",
     quitGameBtn: "Spel verlaten",
     confirmQuitGame: "Huidige partij verlaten?",
-    tutorialSlide1Title: "Speelritme",
-    tutorialSlide1Bullets: "Jullie spelen om de beurt.\nJe legt een of meer kaarten van dezelfde rang, met een waarde gelijk aan of hoger dan de laatst gelegde kaart.\nKun je (of wil je) niet spelen? Dan pak je de hele stapel op.\nNa het spelen vanuit je hand vul je aan tot 3 kaarten, zolang er nog kaarten in de pakstapel zitten.",
-    tutorialSlide2Title: "Als de pakstapel leeg is",
-    tutorialSlide2Bullets: "Elke speler heeft ook 3 open kaarten en 3 gesloten kaarten, vanaf het begin voor zich neergelegd.\nHand en pakstapel leeg? Dan speel je direct je open kaarten.\nOpen kaarten op? Dan speel je je gesloten kaarten blind, zonder hun waarde te kennen.\nGesloten kaart onspeelbaar? Dan pak je de stapel EN die kaart.\nEerste zonder kaarten meer: gewonnen!",
-    tutorialSlide3Title: "De kaarten",
-    tutorialSlide3Intro: "Behalve de jokers worden alle kaarten in de normale volgorde gespeeld: met een waarde gelijk aan of hoger dan de laatst gelegde kaart.",
-    tutorialSlide3IntroNote: "Ook al hebben ze een kracht, de 7 en 8 moeten in die normale volgorde gelegd worden, zoals elke andere kaart.",
-    tutorialJokerLabel: "Jokers",
-    tutorialSlide4Title: "De oorlogen",
-    tutorialSlide4Bullets: "Een aas spelen start een oorlog: de tegenstander kan dan alleen nog met een joker antwoorden.\nAas: verlengt de oorlog. 3: kopieert de aas, de oorlog gaat door.\n2: reset, de oorlog stopt. 10: veegt de stapel weg, alles stopt meteen.\nGeen joker op zak? Dan pak je de hele stapel op, de oorlog is voorbij.",
-    tutorialSlide5Title: "De snit",
-    tutorialSlide5Bullets: "4 kaarten met dezelfde waarde achter elkaar op de stapel: snit! De stapel gaat opzij, jij speelt verder.\nWerkt ook met 3 identieke kaarten + een 3 die de laatste kopieert, maar alleen als de 3 als laatste ligt: K K K 3 snijdt, K K 3 K niet.\nEn zoals eerder gezien: een 10 veegt altijd de stapel weg, ongeacht wat eronder ligt.",
-    tutorialSlide6Title: "De 8'en en blokkades",
-    tutorialSlide6Bullets: "In 1v1 slaat een 8 gewoon de beurt van de tegenstander over.\nMeerdere 8'en tegelijk: elke 8 na de eerste geeft jou een extra beurt.\nIn multiplayer (binnenkort) zullen 8'en dienen om meerdere tegenstanders tegelijk te blokkeren.",
-    tutorialBubble2: "Reset: elke kaart mag volgen, eenmalig.",
-    tutorialBubble3: "Kopieert de kaart eronder (of de aas tijdens een oorlog).",
-    tutorialBubble10: "Veegt de stapel in een keer weg: je speelt meteen verder.",
-    tutorialBubbleA: "Start (of verlengt) een oorlog.",
+    tutorialBubble2: "Zet alles op nul: de volgende kaart is vrij.",
+    tutorialBubble3: "Kopieert de kaart eronder.",
+    tutorialBubble10: "Snijdt de stapel, en jij speelt opnieuw.",
+    tutorialBubbleA: "Oorlog! Antwoord met 2, 3, 10 of aas.",
     tutorialBubble7: "De volgende kaart moet 7 of lager zijn.",
-    tutorialBubble8: "Slaat de beurt van de tegenstander over. Meerdere tegelijk = extra beurten."
+    tutorialBubble8: "Slaat de tegenstander over. Twee 8'en: een beurt extra.",
+    rulesGoal: "Wie eerst geen kaarten meer heeft, wint.",
+    rulesPlay: "Leg een kaart die gelijk of hoger is. Gelijke kaarten gaan samen.\nLukt het niet? Pak de stapel.\nVul aan tot 3 kaarten.\nPakstapel en hand leeg? Speel je open kaarten, daarna de gesloten kaarten blind.",
+    rulesPowers: "Krachten",
+    rulesJokers: "2, 3, 10 en aas mogen op alles. Na een 7: alleen 2 en 3.",
+    rulesCut: "4 gelijke kaarten snijden de stapel, en jij speelt opnieuw. Een 3 telt mee als die laatst komt.",
+    learnDone: "Je kunt het spel!",
+    learnNo: "Niet die kaart!",
+    learnSteps: ["Leg een kaart die gelijk of hoger is dan de stapel. Begin met de 5.",
+      "Een heer! Je hebt niets dat hoog genoeg is: pak de stapel.",
+      "Gelijke kaarten gaan samen. Speel je twee 9's.",
+      "Jouw heer verslaat de boer. Daarna vul je aan tot 3 kaarten.",
+      "Een aas: oorlog! Alleen 2, 3, 10 en aas antwoorden. Jouw 2 zet alles op nul.",
+      "Na een 7 moet het 7 of lager zijn. Speel de 5.",
+      "De 3 kopieert de kaart eronder: hier een boer.",
+      "De 10 snijdt de hele stapel, en jij speelt opnieuw.",
+      "De 8 slaat de tegenstander over.",
+      "Weer jij! Speel je twee vrouwen.",
+      "Vier gelijke kaarten snijden de stapel ook. Leg je vrouw erbij!",
+      "Einde van het spel: geen pakstapel en geen hand meer. Speel je open kaart.",
+      "Je laatste kaart is gesloten. Draai ze blind om!"]
   },
   pl: {
     logStarterYou: "Zaczynasz, z najniższą kartą.",
@@ -1621,26 +1414,32 @@ const I18N = {
     privacyLangNote: "Ta strona jest obecnie dostępna tylko w języku francuskim.",
     quitGameBtn: "Opuść grę",
     confirmQuitGame: "Opuścić bieżącą grę?",
-    tutorialSlide1Title: "Rytm gry",
-    tutorialSlide1Bullets: "Gracie na zmianę.\nWykładasz jedną lub więcej kart tej samej rangi, o wartości równej lub wyższej niż ostatnia wyłożona karta.\nNie możesz (lub nie chcesz) zagrać? Zabierasz cały stos.\nPo zagraniu z ręki dobierasz karty do 3, dopóki w talii są jeszcze karty.",
-    tutorialSlide2Title: "Gdy talia się skończy",
-    tutorialSlide2Bullets: "Każdy gracz ma też 3 karty odkryte i 3 karty zakryte, wyłożone przed sobą od początku gry.\nRęka i talia puste? Grasz wtedy bezpośrednio swoimi kartami odkrytymi.\nKarty odkryte się skończyły? Grasz swoimi kartami zakrytymi na ślepo, nie znając ich wartości.\nKarta zakryta niegrywalna? Zabierasz stos ORAZ tę kartę.\nPierwszy bez żadnych kart: wygrana!",
-    tutorialSlide3Title: "Karty",
-    tutorialSlide3Intro: "Oprócz jokerów, wszystkie karty grają się w normalnej kolejności: o wartości równej lub wyższej niż ostatnia wyłożona karta.",
-    tutorialSlide3IntroNote: "Mimo że mają moc, 7 i 8 muszą być wyłożone w tej normalnej kolejności, jak każda inna karta.",
-    tutorialJokerLabel: "Jokery",
-    tutorialSlide4Title: "Wojny",
-    tutorialSlide4Bullets: "Zagranie Asa rozpoczyna wojnę: przeciwnik może wtedy odpowiedzieć już tylko jokerem.\nAs: przedłuża wojnę. 3: kopiuje Asa, wojna trwa dalej.\n2: reset, wojna się kończy. 10: przecina stos, wszystko kończy się od razu.\nBrak jokera w ręku? Zabierasz cały stos, wojna dobiegła końca.",
-    tutorialSlide5Title: "Przecięcie",
-    tutorialSlide5Bullets: "4 karty tej samej wartości pod rząd na stosie: przecięcie! Stos odkłada się na bok, grasz dalej.\nDziała też z 3 identycznymi kartami + 3, która kopiuje ostatnią, ale tylko gdy 3 leży jako ostatnia: K K K 3 przecina, K K 3 K nie.\nI jak już widziano: 10 zawsze przecina stos, niezależnie co pod nim leży.",
-    tutorialSlide6Title: "8 i blokady",
-    tutorialSlide6Bullets: "W 1v1, 8 po prostu pomija turę przeciwnika.\nKilka 8 naraz: każda 8 ponad pierwszą daje ci dodatkową turę.\nW trybie wieloosobowym (wkrótce) 8 posłużą do blokowania kilku przeciwników naraz.",
-    tutorialBubble2: "Reset: dowolna karta może nastąpić, jednorazowo.",
-    tutorialBubble3: "Kopiuje kartę tuż pod spodem (lub Asa podczas wojny).",
-    tutorialBubble10: "Czyści stos od razu: grasz dalej natychmiast.",
-    tutorialBubbleA: "Rozpoczyna (lub przedłuża) wojnę.",
-    tutorialBubble7: "Następna karta musi mieć wartość 7 lub niższą.",
-    tutorialBubble8: "Pomija turę przeciwnika. Kilka naraz = dodatkowe tury."
+    tutorialBubble2: "Zeruje wszystko: następna karta jest dowolna.",
+    tutorialBubble3: "Kopiuje kartę pod spodem.",
+    tutorialBubble10: "Przecina stos i grasz dalej.",
+    tutorialBubbleA: "Wojna! Odpowiedz 2, 3, 10 lub asem.",
+    tutorialBubble7: "Następna karta musi być 7 lub niższa.",
+    tutorialBubble8: "Pomija przeciwnika. Dwie 8: dodatkowa tura.",
+    rulesGoal: "Kto pierwszy pozbędzie się kart, wygrywa.",
+    rulesPlay: "Połóż kartę równą lub wyższą. Takie same karty idą razem.\nNie możesz? Weź stos.\nDobierz do 3 kart.\nTalia i ręka puste? Graj odkrytymi, potem zakrytymi w ciemno.",
+    rulesPowers: "Moce",
+    rulesJokers: "2, 3, 10 i as pasują na wszystko. Po 7: tylko 2 i 3.",
+    rulesCut: "4 takie same przecinają stos i grasz dalej. 3 liczy się, gdy leży ostatnia.",
+    learnDone: "Umiesz grać!",
+    learnNo: "Nie ta karta!",
+    learnSteps: ["Połóż kartę równą lub wyższą niż stos. Zacznij od 5.",
+      "Król! Nie masz nic wyższego: weź stos.",
+      "Takie same karty idą razem. Zagraj dwie 9.",
+      "Twój król bije waleta. Potem dobierasz do 3 kart.",
+      "As: wojna! Odpowiadają tylko 2, 3, 10 i as. Twoja 2 zeruje wszystko.",
+      "Po 7 trzeba zagrać 7 lub mniej. Zagraj 5.",
+      "3 kopiuje kartę pod spodem: tutaj waleta.",
+      "10 przecina cały stos i grasz dalej.",
+      "8 pomija turę przeciwnika.",
+      "Znowu ty! Zagraj dwie damy.",
+      "Cztery takie same też przecinają stos. Dołóż damę!",
+      "Koniec gry: nie ma talii ani ręki. Zagraj odkrytą kartę.",
+      "Ostatnia karta jest zakryta. Odwróć ją w ciemno!"]
   },
   en: {
     logStarterYou: "You go first, with the lowest card.",
@@ -1832,26 +1631,32 @@ const I18N = {
     privacyLangNote: "This page is currently only available in French.",
     quitGameBtn: "Quit game",
     confirmQuitGame: "Quit the current game?",
-    tutorialSlide1Title: "Turn flow",
-    tutorialSlide1Bullets: "You each take turns.\nPlay one or more cards of the same rank, of equal or higher value than the last card played.\nCan't (or don't want to) play? You pick up the whole pile.\nAfter playing from your hand, you draw back up to 3, as long as the deck still has cards.",
-    tutorialSlide2Title: "Once the deck runs out",
-    tutorialSlide2Bullets: "Each player also has 3 face-up cards and 3 face-down cards, laid out in front of them from the start.\nHand and deck empty? You then play your face-up cards directly.\nFace-up cards used up? You play your face-down cards blind, without knowing their value.\nUnplayable face-down card? You pick up the pile AND that card.\nFirst to have no cards left: victory!",
-    tutorialSlide3Title: "The cards",
-    tutorialSlide3Intro: "Apart from the jokers, all cards are played in normal order: at equal or higher value than the last card played.",
-    tutorialSlide3IntroNote: "Even though they have a power, the 7 and 8 must be played in that normal order, just like any other card.",
-    tutorialJokerLabel: "Jokers",
-    tutorialSlide4Title: "Wars",
-    tutorialSlide4Bullets: "Playing an Ace starts a war: the opponent can then only respond with a joker.\nAce: extends the war. 3: copies the Ace, the war continues.\n2: resets, the war ends. 10: cuts the pile, everything stops immediately.\nNo joker in hand? You pick up the whole pile, the war is over.",
-    tutorialSlide5Title: "The cut",
-    tutorialSlide5Bullets: "4 cards of the same value in a row on the pile: cut! The pile is set aside, you play again.\nAlso works with 3 identical cards + a 3 that copies the last one, but only if the 3 comes last: K K K 3 cuts, K K 3 K does not.\nAnd as seen earlier: a 10 always cuts the pile, no matter what's underneath.",
-    tutorialSlide6Title: "8s and blocking",
-    tutorialSlide6Bullets: "In 1v1, an 8 simply skips the opponent's turn.\nSeveral 8s at once: each 8 beyond the first gives you a bonus turn.\nIn multiplayer (coming soon), 8s will be used to block several opponents at once.",
-    tutorialBubble2: "Reset: any card can follow, just once.",
-    tutorialBubble3: "Copies the card right below it (or the Ace during a war).",
-    tutorialBubble10: "Clears the pile at once: you play again immediately.",
-    tutorialBubbleA: "Starts (or extends) a war.",
+    tutorialBubble2: "Resets everything: any card can follow.",
+    tutorialBubble3: "Copies the card below.",
+    tutorialBubble10: "Cuts the pile, and you play again.",
+    tutorialBubbleA: "War! Answer with a 2, 3, 10 or ace.",
     tutorialBubble7: "The next card must be 7 or lower.",
-    tutorialBubble8: "Skips the opponent's turn. Several at once = bonus turns."
+    tutorialBubble8: "Skips the opponent. Two 8s: one extra turn.",
+    rulesGoal: "The first one out of cards wins.",
+    rulesPlay: "Play an equal or higher card. Matching cards go together.\nCan't? Take the pile.\nDraw back up to 3 cards.\nNo deck and no hand left? Play your face-up cards, then the hidden ones blind.",
+    rulesPowers: "Powers",
+    rulesJokers: "2, 3, 10 and ace go on anything. After a 7: only 2 and 3.",
+    rulesCut: "4 of a kind cuts the pile, and you play again. A 3 counts if it comes last.",
+    learnDone: "You know how to play!",
+    learnNo: "Not that one!",
+    learnSteps: ["Play a card equal to or higher than the pile. Start with the 5.",
+      "A king! You have nothing high enough: take the pile.",
+      "Matching cards go together. Play your two 9s.",
+      "Your king beats the jack. Then you draw back up to 3 cards.",
+      "An ace: war! Only 2, 3, 10 and ace answer it. Your 2 resets everything.",
+      "After a 7, it takes a 7 or lower. Play the 5.",
+      "The 3 copies the card below: here, a jack.",
+      "The 10 cuts the whole pile, and you play again.",
+      "The 8 skips the opponent's turn.",
+      "You again! Play your two queens.",
+      "Four of a kind cuts the pile too. Add your queen!",
+      "End of the game: no deck and no hand left. Play your face-up card.",
+      "Your last card is hidden. Turn it over blind!"]
   }
 };
 
@@ -2939,12 +2744,12 @@ function sfxDefeat(){
 </script>
 <script src="voxel/decks/default.js?v=2e993d0c"></script>
 <script src="voxel/fonts/glyphs.js?v=128e5a54"></script>
-<script src="voxel/blocks.js?v=bf6e05ff"></script>
+<script src="voxel/blocks.js?v=07a2d42b"></script>
 <script src="voxel/wares.js?v=baa65f5d"></script>
 <script src="voxel/music.js?v=ae6499d2"></script>
 <script src="voxel/places.js?v=2faf8796"></script>
-<script src="voxel/table.js?v=6dd100c1"></script>
-<script src="voxel/scenes.js?v=45c6ee15"></script>
+<script src="voxel/table.js?v=e4a9e07f"></script>
+<script src="voxel/scenes.js?v=dc9daa1e"></script>
 <script>
 let __resizeSettleTimer = null;
 function __forceGameResize(){
@@ -4195,89 +4000,6 @@ window.__updateLangPopup(lang);
   window.__applyLang = function(newLang){
     prevApplyLangPersonalize(newLang);
     if(overlay.classList.contains('open')){ refreshTexts(); render(); }
-  };
-})();
-</script>
-<script>
-/* =========================================================
-   Tutoriel (overlay DOM, plusieurs pages) -- voir #tutorial-overlay plus
-   haut. Ouvert depuis un bouton du menu (Phaser) via window.__openTutorial.
-   ========================================================= */
-(function(){
-  const overlay = document.getElementById('tutorial-overlay');
-  const closeBtn = document.getElementById('tutorial-close-btn');
-  const prevBtn = document.getElementById('tutorial-prev-btn');
-  const nextBtn = document.getElementById('tutorial-next-btn');
-  const dotsBox = document.getElementById('tutorial-dots');
-  const slides = Array.from(document.querySelectorAll('.tutorial-slide'));
-  const SLIDE_COUNT = slides.length;
-  let current = 0;
-
-  // Cle de bulle, dans l'ordre EXACT ou les .tutorial-card-bubble .bubble
-  // apparaissent dans le HTML (rangee jokers 2/3/10/A, puis 7/8 dans la
-  // rangee normale).
-  const bubbleKeys = ['tutorialBubble2', 'tutorialBubble3', 'tutorialBubble10', 'tutorialBubbleA', 'tutorialBubble7', 'tutorialBubble8'];
-
-  function refreshTexts(){
-    slides.forEach((slide, i)=>{
-      const n = i + 1;
-      const title = slide.querySelector('.tutorial-slide-title');
-      if(title) title.textContent = t('tutorialSlide' + n + 'Title');
-      const intro = slide.querySelector('.tutorial-intro');
-      if(intro) intro.textContent = t('tutorialSlide' + n + 'Intro');
-      const introNote = slide.querySelector('.tutorial-intro-note');
-      if(introNote) introNote.textContent = t('tutorialSlide' + n + 'IntroNote');
-      const bullets = slide.querySelector('.tutorial-bullets');
-      if(bullets){
-        const text = t('tutorialSlide' + n + 'Bullets');
-        bullets.innerHTML = '';
-        if(text && text !== 'tutorialSlide' + n + 'Bullets'){
-          text.split('\n').forEach(line=>{
-            const li = document.createElement('li');
-            li.textContent = line;
-            bullets.appendChild(li);
-          });
-        }
-      }
-    });
-    document.querySelectorAll('.tutorial-card-bubble .bubble').forEach((el, i)=>{
-      el.textContent = t(bubbleKeys[i]);
-    });
-    const jokerLabel = document.querySelector('.tutorial-joker-label');
-    if(jokerLabel) jokerLabel.textContent = t('tutorialJokerLabel');
-  }
-
-  function showSlide(i){
-    current = Math.max(0, Math.min(SLIDE_COUNT - 1, i));
-    slides.forEach((s, idx)=> s.classList.toggle('active', idx === current));
-    Array.from(dotsBox.children).forEach((d, idx)=> d.classList.toggle('active', idx === current));
-    prevBtn.disabled = current === 0;
-    nextBtn.disabled = current === SLIDE_COUNT - 1;
-    overlay.querySelector('#tutorial-modal').scrollTop = 0;
-  }
-
-  for(let i = 0; i < SLIDE_COUNT; i++){
-    const dot = document.createElement('button');
-    dot.className = 'tutorial-dot';
-    dot.addEventListener('click', ()=>showSlide(i));
-    dotsBox.appendChild(dot);
-  }
-
-  prevBtn.addEventListener('click', ()=>showSlide(current - 1));
-  nextBtn.addEventListener('click', ()=>showSlide(current + 1));
-  closeBtn.addEventListener('click', ()=>overlay.classList.remove('open'));
-  overlay.addEventListener('click', (e)=>{ if(e.target === overlay) overlay.classList.remove('open'); });
-
-  window.__openTutorial = function(){
-    refreshTexts();
-    showSlide(0);
-    overlay.classList.add('open');
-  };
-
-  const prevApplyLang3 = window.__applyLang;
-  window.__applyLang = function(newLang){
-    prevApplyLang3(newLang);
-    if(overlay.classList.contains('open')) refreshTexts();
   };
 })();
 </script>

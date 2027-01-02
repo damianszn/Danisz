@@ -171,7 +171,7 @@ as $$
   with best_per_player as (
     select mode, joueur1, min(tours) as best_tours
     from public.matches
-    where joueur1_gagne
+    where joueur1_gagne and created_at >= timestamptz '2027-01-02T02:05:00Z' -- remise a zero, voir SEASON_START dans js/account.js
     group by mode, joueur1
   ),
   best_per_mode as (

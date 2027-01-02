@@ -729,7 +729,7 @@ as $$
   select p.pseudo, min(m.tours)::integer, max(m.tours)::integer
   from public.online_matches m
   join public.profiles p on p.id = m.winner
-  where m.ranked
+  where m.ranked and m.created_at >= timestamptz '2027-01-02T02:05:00Z' -- remise a zero, voir SEASON_START dans js/account.js
   group by p.id, p.pseudo
   order by 2 asc, 1 asc
   limit 100;

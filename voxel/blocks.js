@@ -83,7 +83,7 @@ function pixelEmoji(node){
 function pixelAll(root){if(root.nodeType===3)return pixelEmoji(root);if(root.nodeType!==1)return;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT),l=[];while(w.nextNode())l.push(w.currentNode);l.forEach(pixelEmoji)}
 addEventListener('DOMContentLoaded',()=>{
   const set=(id,n,s)=>{const e=document.getElementById(id);if(e)e.innerHTML=pixelIcon(n,s)};set('settings-btn','gear',24);set('fullscreen-btn','full',24);set('shop-bubble','cart',32);
-  for(const n of['tutorial','privacy','shop','personalize'])set(n+'-close-btn','close',16);
+  for(const n of['privacy','shop','personalize'])set(n+'-close-btn','close',16);
   const man=document.getElementById('account-icon');if(man){const t=document.createElement('i');t.innerHTML=pixelIcon('man',16);const v=t.firstChild;v.id='account-icon';man.replaceWith(v)}
   // In the shop, a button for something you already own gets the look of a card face.
   const own=n=>{if(n.nodeType===1)for(const e of n.querySelectorAll('.shop-banner-btn'))if(e.textContent===t('shopEquipBtn'))e.dataset.look='own'};

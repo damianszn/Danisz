@@ -150,7 +150,7 @@ function copied(pile){
   const t=pile[pile.length-1];if(!t||t.rank!=='3'||!t.effectiveRank||t.effectiveRank==='3')return null;
   let i=pile.length-1;while(i>=0&&pile[i].rank==='3')i--;return pile[i]&&pile[i].rank===t.effectiveRank?pile[i]:null;
 }
-const mode=()=>role?'normal':difficulty; // a match between two people has no difficulty
+const mode=()=>role?'normal':learn?'easy':difficulty; // a match between two people has no difficulty
 function poses(v){
   const m=new Map(),put=(c,p)=>m.set(c.id,p);
   v.deck.forEach((c,i)=>put(c,lie(DX+(rnd(i,3)-.5)*2.4,i*PITCH,Z.mid+(rnd(i,7)-.5)*2.4,0,false,i>v.deck.length-2)));
@@ -417,6 +417,32 @@ function turnLight(){
     for(const m of edges[w]){const q=clamp(lightNow[w]*1.9-m.userData.i/10);m.visible=q>0;m.position.set(m.userData.x*HX/9.8,9.6,w==='player'?HZ-3:3-HZ);m.scale.set(HX/9.8-3,2.6*q,6*q)}}
 }
 
+/* ---------- The tutorial: a real game with a fixed deal, one thing to learn per move ---------- */
+// Each step: what you play, then what the other player answers. 'end' jumps to the last cards of a game.
+const LESSON=[['5','K'],['take','6'],['99','J'],['K','A'],['2','7'],['5','J'],['3','K'],['10'],['8'],['QQ','Q'],['Q','end'],['9','K'],['blind']];
+let learn=0; // the number of the step, from 1; 0 outside the tutorial
+const lesson=()=>LESSON[learn-1]||[],wantRank=()=>{const w=lesson()[0]||'';return w==='10'?w:w.length>2?'':w[0]},wanted=c=>learn&&c.rank===wantRank();
+function rigged(){
+  const g=createGame(),all=shuffle(buildDeck()),get=r=>all.splice(all.findIndex(c=>c.rank===r),1)[0],low=()=>all.splice(all.findIndex(c=>c.rank==='4'||c.rank==='6'||c.rank==='5'),1)[0];
+  const row=l=>l.map((r,slot)=>Object.assign(get(r),{slot})),draws='7 A 7 J 2 K 10 Q 3 . 8 . Q Q Q . . .'.split(' ');
+  g.player={hand:['5','9','9'].map(get),faceUp:row(['6','9','J']),faceDown:row(['8','10','5'])};g.ai={hand:['K','6','J'].map(get),faceUp:row(['8','4','J']),faceDown:row(['6','5','8'])};
+  const top=draws.map(r=>r==='.'?null:get(r)).map(c=>c||low());
+  return Object.assign(g,{deck:[...all,...top.reverse()],turn:'player',log:[]});
+}
+async function lastCards(){ // only the cards for the last two moves stay on the table
+  const g=gameState,keep=(a,r)=>{const k=a.find(c=>c.rank===r);g.discardOut.push(...a.filter(c=>c!==k));return k?[k]:[]};
+  const k=[...g.ai.hand,...g.deck].find(c=>c.rank==='K'),rest=a=>a.filter(c=>c!==k);
+  g.discardOut.push(...rest(g.deck),...g.player.hand,...rest(g.ai.hand));g.deck=[];g.player.hand=[];g.ai.hand=k?[k]:[];
+  g.player.faceUp=keep(g.player.faceUp,'9');g.player.faceDown=keep(g.player.faceDown,'10');
+  sfxShuffle(8);busy=true;ui();await show(snap(),{gap:14});
+}
+async function nextLesson(id){
+  const[,foe]=lesson();
+  if(foe==='end'){await lastCards();if(id!==run)return}
+  else if(foe){ui();await wait(700);if(id!==run)return;busy=false;const cs=[gameState.ai.hand.find(c=>c.rank===foe)];learn=-learn;act('ai',()=>playGroup(gameState,'ai',cs));return}
+  learn++;busy=false;show(snap());ui();
+}
+
 /* ---------- From the rules to the table ---------- */
 let role=null,net=null,playing=false,showing=false,sending=0,optimistic=null,queue=[],nextMove=null;
 let hand=[],groupId=null,choosing=false,busy=false,cur=0,keys=false,seen=null,run=0;
@@ -442,7 +468,7 @@ function show(v,opt={}){
 }
 function paint(){ // greyed cards in Easy, as in the game
   const on=myTurn()&&getActiveZoneCards(gameState.player).zone==='hand';
-  for(const c of gameState.player.hand)cards.get(c.id).front.material=mode()==='easy'&&on&&!canPlayGroup(gameState,c.rank)?dim:lit;
+  for(const c of gameState.player.hand)cards.get(c.id).front.material=mode()==='easy'&&on&&(learn?!wanted(c):!canPlayGroup(gameState,c.rank))?dim:lit;
   for(const z of[gameState.pile,gameState.discardOut,gameState.ai.hand,gameState.player.faceUp])for(const c of z)cards.get(c.id).front.material=lit;
   dirty=true;
 }
@@ -457,17 +483,18 @@ function ui(){
   const tip=selected.length&&I18N[lang]['tutorialBubble'+selected[0].rank],lines=now<noteUntil?[[note]]:tip?[[selected[0].rank+': '+t('tutorialBubble'+selected[0].rank)]]
     :gameState.log.slice(-2).map(l=>[t(l.key,l.params),/^logBonus(8|Replay)/.test(l.key)]);
   $('log').replaceChildren(...lines.map(([x,hot])=>{const e=document.createElement('span');e.textContent=x;if(hot)e.className='hot';return e}));
-  set('turns',!empty,gameState.turnCount);
+  hud.classList.toggle('learn',!!learn);if(learn&&now>=noteUntil)$('log').textContent=learn>0&&myTurn()?t('learnSteps')[learn-1]||'':'';
+  set('turns',!empty,learn?`${Math.abs(learn)}/${LESSON.length}`:gameState.turnCount);
   const war=gameState.war&&!gameState.winner;$('flag').className=war?'war':'';
   set('flag',!gameState.winner&&(war||gameState.forceMax!==null),war?t('battle',{n:gameState.war.round||1,turn:t(gameState.turn==='player'?'turnYou':'turnAI')}):t('forceConstraint'));
   const mine=myTurn(),stuck=!choosing&&pile>0&&((zone.zone==='hand'||zone.zone==='faceUp')&&!zone.cards.some(c=>canPlayGroup(gameState,c.rank)));
   const wasPlay=document.activeElement===$('play')||document.activeElement===$('take');
   set('play',mine&&!gameState.winner&&!choosing&&zone.zone!=='faceDown',t('btnPlay'));$('play').disabled=!mine||!selected.length;
-  const canTake=(pile>0||choosing)&&(mode()!=='nightmare'||stuck||choosing);
+  const canTake=(!learn||lesson()[0]==='take')&&(pile>0||choosing)&&(mode()!=='nightmare'||stuck||choosing);
   set('take',mine&&!gameState.winner,t(choosing?'btnCancel':'btnTake'));$('take').disabled=!mine||!canTake;$('take').classList.toggle('pulse',mine&&stuck);
   if(wasPlay&&document.activeElement===document.body)el.focus();
-  const over=!!gameState.winner&&!busy;hud.classList.toggle('over',over);set('end',over);$('endWord').dataset.vt=gameState.winner==='player'?'win':'lose';$('endWord').textContent=t(gameState.winner==='player'?'victory':'defeat');$('endTurns').textContent=t('turnsSubtitle',{n:gameState.turnCount});
-  $('again').textContent=t('btnReplay');$('leave').textContent=t('btnBackToMode');
+  const over=!!gameState.winner&&!busy;hud.classList.toggle('over',over);set('end',over);$('endWord').dataset.vt=gameState.winner==='player'?'win':'lose';$('endWord').textContent=t(gameState.winner==='player'?'victory':'defeat');$('endTurns').textContent=learn?t('learnDone'):t('turnsSubtitle',{n:gameState.turnCount});
+  $('again').textContent=t(learn?'menuVsAI':'btnReplay');$('leave').textContent=t('btnBackToMode');
   gloom(over?.62:0);Blocks.stir();counts();
 }
 const pin=new V3();
@@ -541,7 +568,9 @@ async function act(who,fn){
 // After every move: show the result, then take whatever arrived meanwhile, or let the computer play.
 function settle(id){
   busy=false;startClock();cur=Math.min(cur,Math.max(0,hand.length-1));show(snap());warNow=seen.war;
-  if(gameState.winner)maybeReportMatchResult(api,role,net&&net.lobbyId,net&&net.ranked);
+  if(learn&&!gameState.winner){if(learn<0){learn=-learn+1;show(snap());ui()}else nextLesson(id);return}
+  if(gameState.winner&&learn){if(!gameState.resultSubmitted){gameState.resultSubmitted=true;sfxVictory()}}
+  else if(gameState.winner)maybeReportMatchResult(api,role,net&&net.lobbyId,net&&net.ranked);
   ui();
   if(role==='guest'){if(queue.length)apply(queue.shift());return}
   if(role==='host'){const m=nextMove;nextMove=null;if(m)remote(m);return}
@@ -587,6 +616,7 @@ async function apply(p){ // guest: the official state
 function pick(c){
   if(!myTurn())return;
   const zone=getActiveZoneCards(gameState.player);
+  if(learn&&zone.zone!=='faceDown'){if(wanted(c)&&has(zone.cards,c))selected=isSel(c)?[]:zone.cards.filter(wanted);else if(has(zone.cards,c))toast('learnNo');groupId=null;show(snap());ui();return}
   if(gameState.player.faceDown.some(f=>f.id===c.id)){if(zone.zone==='faceDown')role==='guest'?offer({kind:'faceDown',cardId:c.id}):act('player',()=>tryFaceDownCard(gameState,'player',c));return}
   if(choosing){if(gameState.player.faceUp.some(f=>f.id===c.id)){choosing=false;role==='guest'?offer({kind:'takeFaceUp',cardId:c.id}):act('player',()=>forceTakePile(gameState,'player',c))}return}
   const extra=combinableFaceUp(gameState,gameState.player,c.rank);
@@ -600,6 +630,7 @@ function pick(c){
 }
 function play(){
   if(!myTurn()||!selected.length)return;
+  if(learn){const all=getActiveZoneCards(gameState.player).cards.filter(wanted);if(!all.some(isSel)){selected=[];show(snap());toast('learnNo');ui();return}selected=all}
   if(choosing)return toast('toastPendingChoice');
   const cs=[...selected].sort((a,b)=>hand.indexOf(b)-hand.indexOf(a)),no=()=>{selected=[];groupId=null;show(snap());toast('toastInvalidPlay');ui()};
   if(role==='guest'){if(!cs.every(c=>c.rank===cs[0].rank)||!canPlayGroup(gameState,cs[0].rank))return no();offer({kind:'play',cardIds:cs.map(c=>c.id)},cs);return}
@@ -608,7 +639,7 @@ function play(){
 function take(){
   if(!myTurn())return;
   if(choosing){choosing=false;ui();return}
-  if(!gameState.pile.length)return;
+  if(!gameState.pile.length||learn&&lesson()[0]!=='take')return;
   const zone=getActiveZoneCards(gameState.player);
   if(mode()==='nightmare'&&(zone.zone==='hand'||zone.zone==='faceUp')&&zone.cards.some(c=>canPlayGroup(gameState,c.rank)))return toast('toastMustPlay');
   if(zone.zone==='faceUp'){choosing=true;selected=[];show(snap());ui();return}
@@ -748,18 +779,20 @@ async function deal(id){
   all.forEach((c,i)=>{const u=cards.get(c.id),p=stack(i);u.mv=null;u.g.position.copy(p.p);u.g.quaternion.copy(p.q);u.g.scale.setScalar(1);u.to={...p,full:i>all.length-3};detail(u,i>all.length-3)});
   const end=0;
   await wait(end+80);if(id!==run)return;await show(snap(),{gap:75});if(id!==run)return;
+  if(learn){busy=false;show(snap());ui();return}
   settle(id);
 }
 function restart(){
   if(role==='guest'){DaniszOnline.sendMove({kind:'rematchRequest'});$('again').disabled=true;wait(4000).then(()=>{$('again').disabled=false});return}
+  if(learn)return game.scene.start('difficulty');
   const id=++run;gameState=createGame();nextMove=null;if(role==='host')send(null);return deal(id);
 }
-$('again').onclick=()=>{sfxClick();restart()};$('leave').onclick=()=>{sfxClick();game.scene.start(role?'menu':'confirm')};
-async function enter(match){
+$('again').onclick=()=>{sfxClick();restart()};$('leave').onclick=()=>{sfxClick();game.scene.start(role||learn?'menu':'confirm')};
+async function enter(match,teach){
   const id=++run,me=window.DaniszAccount?DaniszAccount.getState().profile:null,mine=me?me.equipped_card_deck:null;
   role=match?match.role:null;net=match?{lobbyId:match.lobbyId,ranked:!!match.ranked,name:match.opponentPseudo||null,elo:match.opponentElo,banner:match.opponentBanner||null,started:false}:null;
   sending=0;optimistic=null;queue=[];nextMove=null;selected=[];busy=true;seen=null;hand=[];cur=0;keys=false;
-  gameState=role==='guest'?createEmptyOnlineState():createGame();
+  learn=teach?1:0;gameState=role==='guest'?createEmptyOnlineState():learn?rigged():createGame();
   clock=null;placed=false;playing=true;showing=false;hud.hidden=false;nearTo=1;if(still)near=1;el.tabIndex=0;ui();
   // both players see the same deck, chosen as in the game
   await loadDeck(match?(role==='host'?pickShared(match.lobbyId,'deck',mine,match.opponentCardDeck):pickShared(match.lobbyId,'deck',match.opponentCardDeck,mine)):mine);
@@ -785,7 +818,7 @@ function decorate(){const L=(piled||=[...cards.values()].reverse()).filter(u=>ca
 let flipAt=3000;
 async function leave(){
   if(role&&window.DaniszOnline)DaniszOnline.leaveGameChannel();
-  const id=++run;clock=null;playing=showing=false;role=null;net=null;queue=[];busy=false;drag=null;selected=[];hud.hidden=true;gloom(0);hush=hushAt=0;warNow=0;$('end').hidden=true;$('toast').hidden=true;nearTo=0;if(still)near=0;el.tabIndex=-1;el.style.cursor='';
+  const id=++run;clock=null;playing=showing=false;learn=0;role=null;net=null;queue=[];busy=false;drag=null;selected=[];hud.hidden=true;gloom(0);hush=hushAt=0;warNow=0;$('end').hidden=true;$('toast').hidden=true;nearTo=0;if(still)near=0;el.tabIndex=-1;el.style.cursor='';
   await loadDeck(null);if(id!==run)return;const fresh=!cards.size;if(fresh){fill(shuffle(buildDeck()));piled=null}for(const u of cards.values())u.front.material=lit;
   if(!fresh){const L=await gather(id);if(!L)return;piled=L.reverse()}decorate();
 }
