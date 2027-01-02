@@ -274,6 +274,12 @@
     return { ok: true };
   }
 
+  // Debut des classements par tours. Remis a zero par Damian le 2027-01-02 :
+  // avant, KK3K coupait la pile et certains scores en profitaient. Les parties
+  // d'avant restent en base, elles ne comptent juste plus. Meme date que dans
+  // ranked_turns_leaderboard() et player_has_gold_medal() : changer les trois.
+  const SEASON_START = '2027-01-02T02:05:00Z';
+
   // Meilleurs scores (nombre de tours minimum, parties gagnees uniquement)
   // du joueur CONNECTE, un par difficulte -- affiche dans son panneau
   // "Your top scores". Une seule requete (toutes ses victoires), reduite
@@ -286,7 +292,8 @@
       .from('matches')
       .select('mode, tours')
       .eq('joueur1', state.session.user.id)
-      .eq('joueur1_gagne', true);
+      .eq('joueur1_gagne', true)
+      .gte('created_at', SEASON_START);
     if(error){ console.warn('[DaniszAccount] top scores fetch failed', error); return {}; }
     const best = {};
     for(const row of data){
@@ -313,6 +320,7 @@
       .select('joueur1, tours, profiles(pseudo)')
       .eq('mode', mode)
       .eq('joueur1_gagne', true)
+      .gte('created_at', SEASON_START)
       .order('tours', { ascending: true })
       .limit(200);
     if(error){ console.warn('[DaniszAccount] mode leaderboard fetch failed', error); return []; }
@@ -358,6 +366,7 @@
       .select('tours, profiles(pseudo)')
       .eq('mode', mode)
       .eq('joueur1_gagne', true)
+      .gte('created_at', SEASON_START)
       .order('tours', { ascending: false })
       .order('created_at', { ascending: true })
       .limit(1);
