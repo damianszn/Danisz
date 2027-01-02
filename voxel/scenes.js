@@ -37,13 +37,15 @@ S.difficulty={
 };
 S.confirm={
   create(){
-    this.rows=acc()?null:[];this.render();const d=difficulty;
+    this.rows=acc()?null:[];this.low=null;this.render();const d=difficulty;
     if(acc())acc().fetchModeLeaderboard(d,10).catch(()=>[]).then(rows=>{if(d!==difficulty||!this.scene.isActive())return;this.rows=rows||[];this.render()});
+    if(acc()&&acc().fetchLowScore)acc().fetchLowScore(d).catch(()=>null).then(low=>{if(d!==difficulty||!this.scene.isActive())return;this.low=low;this.render()});
   },
   board(){
     if(!this.rows)return`<p>${esc(t('leaderboardLoading'))}</p>`;if(!this.rows.length)return`<p>${esc(t('leaderboardEmpty'))}</p>`;
+    const low=this.low&&this.low.tours>this.rows[0].tours?this.low:null; // the longest win of all, just for fun
     const groups=[];for(const r of this.rows){const l=groups[groups.length-1];if(l&&l.rank===r.rank)l.names.push(r.pseudo);else groups.push({rank:r.rank,tours:r.tours,names:[r.pseudo]})}
-    return`<table class="ranks"><tr><th></th><th>${esc(t('leaderboardColPseudo'))}</th><th>${esc(t('leaderboardColTurns'))}</th></tr>${groups.map(g=>`<tr><td>${['🥇','🥈','🥉'][g.rank-1]||esc(g.rank)}</td><td>${esc(g.names.join(` ${t('leaderboardTieJoiner')} `))}</td><td>${esc(g.tours)}</td></tr>`).join('')}</table>`
+    return`<table class="ranks"><tr><th></th><th>${esc(t('leaderboardColPseudo'))}</th><th>${esc(t('leaderboardColTurns'))}</th></tr>${groups.map(g=>`<tr><td>${['🥇','🥈','🥉'][g.rank-1]||esc(g.rank)}</td><td>${esc(g.names.join(` ${t('leaderboardTieJoiner')} `))}</td><td>${esc(g.tours)}</td></tr>`).join('')}${low?`<tr class="low"><td>🐌</td><td><small>${esc(t('leaderboardLow'))}</small>${esc(low.pseudo)}</td><td>${esc(low.tours)}</td></tr>`:''}</table>`
       +(acc()&&acc().hasAccount()?'':`<p style="margin-top:12px;text-align:center;color:#aebbe6">${esc(t('leaderboardGuestMsg'))}</p>`);
   },
   render(){put(back(()=>game.scene.start('difficulty'))+`<h1 data-vt="ice">${esc(t(LABEL[difficulty]))}</h1><div class="setup"><section class="block"><h2>🏆 ${esc(t('confirmLeaderboardTitle'))}</h2>${this.board()}</section>

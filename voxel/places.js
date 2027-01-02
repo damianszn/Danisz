@@ -7,7 +7,8 @@ const pick=(a,...s)=>a[Math.floor(rnd(...s)*a.length)];
 /* ---------- Building blocks: a list of [x, y, z, width, height, depth, colour], y is the underside ---------- */
 function solid(list,cast=true){
   const pos=[],nor=[],col=[],idx=[],P=box.attributes.position.array,N=box.attributes.normal.array,I=box.index.array;
-  for(const[x,y,z,w,h,d,c]of list){const b=pos.length/3;k.set(c);for(let i=0;i<24;i++){pos.push(x+P[i*3]*w,y+h/2+P[i*3+1]*h,z+P[i*3+2]*d);nor.push(N[i*3],N[i*3+1],N[i*3+2]);col.push(k.r,k.g,k.b)}for(const i of I)idx.push(b+i)}
+  // each box is a hair bigger than asked, by its own amount: two faces in exactly the same spot would flicker
+  for(const[n,[x,y,z,w0,h0,d0,c]]of list.entries()){const e=.03+(n*.7549%1)*.15,w=w0+e,h=h0+e*.5,d=d0+e,b=pos.length/3;k.set(c);for(let i=0;i<24;i++){pos.push(x+P[i*3]*w,y+h/2+P[i*3+1]*h,z+P[i*3+2]*d);nor.push(N[i*3],N[i*3+1],N[i*3+2]);col.push(k.r,k.g,k.b)}for(const i of I)idx.push(b+i)}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.setIndex(idx);
   const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true}));m.castShadow=cast;m.receiveShadow=true;return m;
 }
@@ -53,7 +54,7 @@ function sitter(side,E,z,{coat,skin,hair,hat,legs='#23212b',wide=150,astride,sho
   chest.add(solid([[150,-200,0,120,300,206,coat],[150,100,0,96,26,178,coat],...[-1,1].map(d=>[150,38,d*118,78,58,44,coat]),[150,126,0,60,12,80,cd],[88,-200,0,6,300,24,look.shirt||cd],...(astride?[[146,-4,0,104,40,astride*1.7,legs],...[-1,1].flatMap(d=>[[140,-250,d*(astride-10),66,290,58,legs],[126,-286,d*(astride-6),104,38,54,shoes],[126,-286,d*(astride-6),108,10,58,'#f0eee8']])]:[[60,-210,-62,190,74,78,legs],[60,-210,62,190,74,78,legs]]),[148,138,0,62,26,56,skin],[150,164,0,86,70,84,skin],[158,186,0,92,58,92,hair],[112,222,0,26,20,88,hair],[106,188,-18,2,9,8,'#1c1820'],[106,188,18,2,9,8,'#1c1820'],...(hat?[[146,228,0,150,7,146,hat],[150,235,0,88,34,86,hat],[150,240,0,91,9,89,cd]]:[])]));
   const rest=[[-62,0,-wide/2,.16],[-62,0,wide/2,-.16]];[a,b].forEach((m,i)=>{m.userData.rest=rest[i];m.position.set(...rest[i].slice(0,3));m.rotation.y=rest[i][3]});a.scale.z=-1; // thumbs point at each other
   // the upper arm runs from the elbow to the shoulder, wherever the hand goes
-  const uppers=[a,b].map((m,i)=>{const d=i?1:-1,e=solid([[0,-16,0,42,32,50.5,coat]]),u=solid([[.5,-21,0,1,42,45,coat]]);e.position.set(146,12,0);m.add(e);u.name='upper';g.add(u);return{m,u,at:new THREE.Vector3(150,64,d*119)}}),X1=new THREE.Vector3(1,0,0),e=new THREE.Vector3(),w=new THREE.Vector3();
+  const uppers=[a,b].map((m,i)=>{const d=i?1:-1,e=solid([[0,-16.6,0,42,33,53.6,coat]]),u=solid([[.5,-21,0,1,42,45,coat]]);e.position.set(146,12,0);m.add(e);u.name='upper';g.add(u);return{m,u,at:new THREE.Vector3(150,64,d*119)}}),X1=new THREE.Vector3(1,0,0),e=new THREE.Vector3(),w=new THREE.Vector3();
   seated.push(()=>{for(const{m,u,at}of uppers){m.updateMatrix();e.set(146,12,0).applyMatrix4(m.matrix);w.copy(at).add(chest.position).sub(e);u.position.copy(e);u.scale.x=w.length();u.quaternion.setFromUnitVectors(X1,w.normalize())}});
 
   g.add(chest,a,b);g.position.set(side*E,T,z);g.scale.x=side;

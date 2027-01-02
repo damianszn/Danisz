@@ -349,6 +349,23 @@
     return rows.slice(0, cutoff);
   }
 
+  // Le "low score" d'un mode, pour rire : la victoire la plus laborieuse (le
+  // plus de tours). A egalite, le premier a l'avoir fait garde la place.
+  async function fetchLowScore(mode){
+    await init();
+    const { data, error } = await supabase
+      .from('matches')
+      .select('tours, profiles(pseudo)')
+      .eq('mode', mode)
+      .eq('joueur1_gagne', true)
+      .order('tours', { ascending: false })
+      .order('created_at', { ascending: true })
+      .limit(1);
+    if(error){ console.warn('[DaniszAccount] low score fetch failed', error); return null; }
+    const row = data && data[0];
+    return row ? { pseudo: row.profiles ? row.profiles.pseudo : '?', tours: row.tours } : null;
+  }
+
   // Medailles du joueur CONNECTE sur les 4 classements par difficulte
   // (podium = top 3, un classement par mode) -- affiche dans son panneau
   // "Tes meilleurs scores". Reutilise fetchModeLeaderboard(mode, 3) tel
@@ -414,6 +431,6 @@
   // mais etat memoire separe).
   async function getClient(){ await init(); return supabase; }
 
-  window.DaniszAccount = { signUp, signIn, signOut, deleteAccount, setPseudo, reportAiMatch, refreshProfile, purchaseBanner, equipBanner, purchaseCardDeck, equipCardDeck, purchaseBackground, equipBackground, fetchMyTopScores, fetchModeLeaderboard, fetchMyOnlineHistory, fetchMyMedals, hasAccount, getState, onChange, getClient };
+  window.DaniszAccount = { signUp, signIn, signOut, deleteAccount, setPseudo, reportAiMatch, refreshProfile, purchaseBanner, equipBanner, purchaseCardDeck, equipCardDeck, purchaseBackground, equipBackground, fetchMyTopScores, fetchLowScore, fetchModeLeaderboard, fetchMyOnlineHistory, fetchMyMedals, hasAccount, getState, onChange, getClient };
   init().catch(e=>console.error('[DaniszAccount] init failed', e));
 })();
