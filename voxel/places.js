@@ -192,7 +192,11 @@ function mastiff(floor){
 const BARS=[['#d95763','#e0a93e'],['#3fb6c9','#8a63e0']]; // the speaker's lights, one pair for each tune
 function bench({P,HX}){
   const g=new THREE.Group(),E=P?HX+56:HX+190,M=HX+62,FL=-310,B=P?-336:-266,F=P?420:318,W=P?E+60:E+24,D=F-B,slat=D/5/4;
-  const top=sheet(W*2,D,4,(x,y)=>{const r=Math.floor(y/slat),b=Math.floor(y%slat);if(b<2)return'#1d1b16';const c=pick(['#7b5d41','#826346','#74573c'],r,2),e=rnd(Math.floor(x/11)+r*31,b)<.2;return b===2?'#a07f58':b>slat-2?'#5d452f':e?'#'+new THREE.Color(c).multiplyScalar(.87).getHexString():c});top.position.set(0,T,(F+B)/2);
+  // fine wood: every plank has its own tone, grain that runs along it, and a few knots the grain bends around
+  const row=D/5/2,tone=(c,m)=>'#'+new THREE.Color(c).multiplyScalar(m).getHexString(),WOOD=['#7b5d41','#836547','#74573c'].map(c=>[.72,.84,.93,1,1.07].map(m=>tone(c,m)));
+  const top=sheet(W*2,D,2,(x,y)=>{const r=Math.floor(y/row),b=y-r*row;if(b<3)return b<2?'#15130f':'#211d17';const w=WOOD[Math.floor(rnd(r,2)*3)];if(b<5)return b<4?'#a8865c':'#977650';if(b>row-3)return'#553f2b';
+    let v=b+Math.sin(x*.013+r*2.1)*3+Math.sin(x*.041+r*5)*1.2;for(let i=0;i<3;i++){const dx=(x-rnd(r,i+50)*W)/2.4,dy=b-row*(.25+.5*rnd(r,i+60)),d=Math.hypot(dx,dy);if(d<3.2)return d<1.8?'#2f2117':'#4a3423';if(d<8)return w[Math.floor(d)%2?1:3];if(d<26)v+=Math.sign(dy||1)*(26-d)*-.22}
+    const l=Math.floor(v/1.5),q=rnd(l+r*97,Math.floor((x+rnd(l,r)*90)/(34+r*5))),f=rnd(x,y+r);return w[q<.1?0:q<.28?1:q<.5?2:q>.9?4:f<.05?2:3]});top.position.set(0,T,(F+B)/2);
   const ground=sheet(3200,2400,10,(x,y)=>{const f=rnd(x,y),edge=72+Math.sin(x*.05)*4+Math.sin(x*.21)*2;if(y>edge)return f>.985?pick(['#a8642c','#b98a34','#8a4a26'],x,y):f>.94?'#a39580':pick(['#8c7f69','#857862','#938670'],x,y);if(f>.985)return pick(['#a8642c','#b98a34','#8a4a26'],x,y);const m=rnd(Math.floor(x/5),Math.floor(y/5))*.5+f*.5;return m<.3?'#3b4a2a':m<.62?'#435230':'#4c5a35'});ground.position.set(0,FL,0);g.add(ground,top);
   const dark='#48362a',s=[[0,T-20,B,W*2,20,4,'#5a432f'],[0,T-20,F,W*2,20,4,'#6b5038']];
   for(const d of[-1,1]){const x=d*(W-90);s.push([x,FL,(F+B)/2,54,T-22-FL,D-120,'#77756f'],[x,T-24,(F+B)/2,62,4,D-90,'#33343a']);if(!P)for(const[i,c]of[[0,'#7b5d41'],[1,'#6f523a'],[2,'#826346']])s.push([d*(E+112+i*44),T-236,30,40,16,430,c]);if(!P)for(const z of[-130,190])s.push([d*(E+156),FL,z,120,T-236-FL,34,'#77756f'])}
