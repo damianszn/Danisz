@@ -179,3 +179,4 @@ table.ranks td:first-child{width:34px;text-align:center}table.ranks :is(td,th):l
 @media(max-width:600px),(max-height:480px){.tryplace{bottom:auto;top:23%;min-width:0;padding:12px 9px;writing-mode:vertical-rl}}
 @media(max-aspect-ratio:17/20){#nClock{font-size:16px;padding:0}}
 #nAi[data-ware]{--wh:38px;font-size:18px;max-width:300px}@media(max-width:600px){#nAi[data-ware]{--wh:32px;font-size:16px;max-width:230px}}
+#nClock{font-size:26px}@media(max-aspect-ratio:17/20){#nClock{font-size:20px}}

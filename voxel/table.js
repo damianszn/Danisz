@@ -351,7 +351,7 @@ function strike(who,cs,war){
 }
 
 /* ---------- One minute for a turn, in ranked matches and in Nightmare ---------- */
-const MINUTE=60000,timed=()=>playing&&(role?!!net&&net.ranked:difficulty==='nightmare');
+const TURN=30000,timed=()=>playing&&(role?!!net&&net.ranked:difficulty==='nightmare');
 const glassG=new THREE.Group(),turnG=new THREE.Group(),BULB=[22,22,19,14,8],STEP=5.2;glassG.visible=false;turnG.add(glassG);S.add(turnG);
 const sand=new THREE.InstancedMesh(box,new THREE.MeshBasicMaterial(),12),pane=new THREE.MeshLambertMaterial({color:0xcbdbfc,transparent:true,opacity:.26,depthWrite:false});
 {const w=[];for(const y of[-1,1])w.push({x:0,y:y*31,z:0,w:34,h:6,d:34,c:'#8f563b'},{x:0,y:y*27.4,z:0,w:28,h:1.6,d:28,c:'#d9a066'});for(const x of[-14,14])for(const z of[-14,14])w.push({x,y:0,z,w:3,h:56,d:3,c:'#70413a'});glassG.add(build(w,true),sand);
@@ -370,7 +370,7 @@ function pour(f,run){
 function startClock(){
   clock=null;if(!timed()||gameState.winner||!gameState.turn)return;const who=gameState.turn;if(!role&&who==='ai')return;
   // The host also watches over a guest who has gone away, a few seconds later so a last-second move still counts.
-  clock={who,end:now+MINUTE,fire:now+MINUTE+(who==='ai'?4000:0)};lastTick=10;sandAt=-1;
+  clock={who,end:now+TURN,fire:now+TURN+(who==='ai'?4000:0)};lastTick=10;sandAt=-1;
   glassZ=Z[who==='player'?'me':'ai']-10;glassFrom=turnG.position.z||glassZ;flipT=now;
 }
 // The time is up: the lowest normal card that fits is played, or the pile is taken.
@@ -395,9 +395,10 @@ function runClock(){
   const left=Math.max(0,clock.end-now),sec=Math.ceil(left/1000),x=-(HX-(P?13:36)),q=clamp((now-flipT)/620);
   if(turnG.userData.q!==q||turnG.position.x!==x){turnG.userData.q=q;turnG.position.set(x,(P?30:38)+(still?0:Math.sin(Math.PI*q)*26),glassFrom+(glassZ-glassFrom)*(still?1:smooth(q)));glassG.rotation.z=still?0:Math.PI*(1-smooth(q));turnG.scale.setScalar(P?.7:1.1);turnG.rotation.x=-tilt*.85; // it leans back, so you see it from the front
     dirty=shade=true}
-  const f=left/MINUTE,mark=Math.ceil(f*240);if(mark!==sandAt){sandAt=mark;pour(f,left>0)}
+  const f=left/TURN,mark=Math.ceil(f*240);if(mark!==sandAt){sandAt=mark;pour(f,left>0)}
   if(e.dataset.s!==sec+''){e.dataset.s=sec;e.textContent=sec;e.classList.toggle('hurry',sec<=10)}
-  if(e.hidden||dirty){e.hidden=false;pin.set(x,0,turnG.position.z+(P?40:54)).project(C);e.style.transform=`translate(${((pin.x+1)/2*VW).toFixed(1)}px,${((1-pin.y)/2*VH).toFixed(1)}px) translate(-50%,-50%)`}
+  if(sec>10){if(!e.hidden){e.hidden=true;dirty=true}} // the sand says enough until the last ten seconds
+  else if(e.hidden||dirty){e.hidden=false;pin.set(x,0,turnG.position.z+(P?40:54)).project(C);e.style.transform=`translate(${((pin.x+1)/2*VW).toFixed(1)}px,${((1-pin.y)/2*VH).toFixed(1)}px) translate(-50%,-50%)`}
   if(clock.who==='player'&&sec<=10&&sec<lastTick+1&&sec>0){lastTick=sec-1;try{sfxTone(sec<=3?880:660,.05,'square',0,.035)}catch(e){}}
   if(now>=clock.fire)timeUp();
 }
