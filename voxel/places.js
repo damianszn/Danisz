@@ -81,6 +81,10 @@ function torso({sleeve,skin='#b98160',shirt,hair='#241a18',open}){
   return solid([[0,-300,0,300,330,120,c(.92)],[0,30,-4,262,16,104,c(.92)],[0,46,-10,190,12,84,c(.86)],...[-1,1].flatMap(d=>[[d*164,-30,0,46,72,96,sleeve],[d*164,42,-2,38,8,80,c(.94)]]),
     [0,-300,60.5,open?64:10,330,2,sh],[0,30,48.5,open?56:10,16,2,sh],...(open?[-1,1].map(d=>[d*38,-300,61,13,346,4,c(.72)]):[[0,-300,62,3,330,2,c(.45)]]),[0,58,-12,104,16,76,c(.74)],[0,58,-12,62,44,54,skin],[0,98,-10,88,84,84,skin],[0,150,-18,96,44,92,hair],[0,112,-56,94,60,12,hair]]);
 }
+/* ---------- Further away: seen only behind the menus, when the camera leans over ---------- */
+// The floor goes on in coarser squares, and something closes the view at the back.
+function yonder(g,y,tones,u,list){const f=sheet(8400,5200,u,(a,b)=>pick(tones,a,b+900));f.position.set(0,y-7,-500);f.receiveShadow=false;const m=solid(list,false);m.receiveShadow=false;g.add(f,m)}
+const many=(n,f)=>Array.from({length:n},(_,i)=>f(i)).flat();
 // How far someone is through a gesture that comes back every `every` seconds: up, hold, down.
 const gesture=(t,every,at,up,hold,down=up)=>{const c=(t+every)%every-at;return c<0?0:smooth(c/up)*(1-smooth((c-up-hold)/down))};
 // Walks past behind the table now and then. Returns where the walker is.
@@ -90,6 +94,10 @@ function pass(w,t,every,at,secs,far,z){const c=(t%every)-at,q=c/secs,dir=Math.fl
 function tavern({P,HX}){
   const g=new THREE.Group(),E=P?HX+70:HX+190,M=HX+62,far=P?-364:-312,top=sheet(E*2,360-far,4,planks(['#4f3324','#4a2f20','#553826','#44291c'],'#24150f',17,90));top.position.set(0,T,(360+far)/2);
   const floor=sheet(3600,2600,16,(x,y)=>{const r=Math.floor(y/5),i=Math.floor((x+r%2*4)/8);return y%5===0||(x+r%2*4)%8===0?'#16131a':pick(['#2c2831','#312c37','#27232c'],i,r)});floor.position.set(0,-430,0);g.add(floor,top);
+  // barrels, more tables with a candle, and a timbered wall
+  yonder(g,-430,['#2a2630','#2e2934','#26222b'],60,[[0,-430,-1560,8400,1100,40,'#2b2220'],[0,-430,-1530,8400,150,24,'#3a261a'],...many(22,i=>[[(i-10.5)*380,-430,-1524,54,1100,40,'#46301f']]),
+    ...many(9,i=>{const x=(i-4)*520+rnd(i,90)*160,z=-1400+rnd(i,91)*60;return i===4?[]:[...disc(x,-430,z,88,150,'#5c3d27',{u:22}),...disc(x,-396,z,93,16,'#7c8089',{u:22}),...disc(x,-320,z,93,16,'#7c8089',{u:22}),...disc(x,-280,z,76,4,'#6f4b30',{u:22})]}),
+    ...[[-1250,-900],[-560,-1120],[640,-1060],[1380,-820],[-1700,-300],[1750,-200]].flatMap(([x,z])=>[[x,-240,z,330,24,220,'#4f3324'],[x,-430,z,60,190,60,'#3a2519'],[x,-216,z+74,330,1.5,4,'#3a2519'],[x-20,-216,z,26,40,26,'#e6d7b0'],[x-20,-176,z,12,20,12,'#ffb347'],[x+80,-216,z+30,44,46,44,'#5c3d27'],[x-230,-430,z,90,110,90,'#3f2a1c'],[x+230,-430,z,90,110,90,'#3f2a1c']])]);
   const dark='#25160f',s=[[0,T-26,far,E*2,26,4,'#2f1c13']],cx=P?-160:-M-32,cz=P?-312:-232;
   const candle=(x,z,r,h)=>s.push(...disc(x,T+5,z,r+7,3,'#b9a984'),...disc(x,T+8,z,r,h-8,'#e6d7b0'),...disc(x,T+h,z,r-4,1,'#f7c873'),[x-r+1,T+h*.35,z+r-3,5,h*.5,5,'#f2e4bf'],[x+r-5,T+h*.55,z+r-5,5,h*.35,5,'#f2e4bf'],[x,T+h,z,3,7,3,'#2a1c16']);
   s.push(...shadow(cx,cz,46,dark),...disc(cx,T,cz,44,4,'#6c6257'),...disc(cx,T+4,cz,38,1,'#514941'));candle(cx-12,cz+6,15,62);candle(cx+20,cz-8,12,38);
@@ -131,6 +139,12 @@ function tavern({P,HX}){
 function bar({P,HX}){
   const g=new THREE.Group(),E=P?HX+70:HX+190,M=HX+62,far=P?-364:-312,top=sheet(E*2,360-far,4,planks(['#2b2130','#281e2b','#2e2433'],'#19121c',34,300,.1));top.position.set(0,T,(360+far)/2);
   const floor=sheet(3600,2600,20,(x,y)=>(Math.floor(x/7)+Math.floor(y/7))%2?'#221c33':'#15121f');floor.position.set(0,-430,0);g.add(floor,top);
+  // the counter with its stools and lit bottles, booths, and low tables
+  yonder(g,-430,['#1c1729','#191425','#1f1a2d'],70,[[0,-430,-1560,8400,1100,40,'#191426'],[0,-430,-1330,2500,210,130,'#2a1a2c'],[0,-220,-1330,2540,14,150,'#4b3550'],[0,-250,-1263,2500,8,4,'#e0468f'],
+    ...[0,1].flatMap(k=>[[0,-60+k*170,-1510,2400,14,70,'#3a2b44'],[0,-46+k*170,-1536,2400,6,8,k?'#3fb6c9':'#e0468f'],...many(44,i=>rnd(i,k+92)>.16?[[(i-21.5)*54,-46+k*170,-1504,24,60+rnd(i,k+93)*44,24,pick(['#3f8f72','#c58a2c','#8a3550','#9fb4c9','#5b6ee1'],i,k+94)]]:[])]),
+    ...many(9,i=>[...disc((i-4)*270,-290,-1180,52,16,'#8a2742',{u:13}),[(i-4)*270,-430,-1180,18,140,18,'#8b93a8']]),
+    ...[-1,1].flatMap(d=>many(3,i=>[[d*(1720+i*130),-430,-1100+i*420,300,150,340,'#571c34'],[d*(1850+i*130),-430,-1100+i*420,70,300,334,'#6b2341']])),
+    ...[[-1050,-760],[1080,-740]].flatMap(([x,z])=>[...disc(x,-260,z,130,14,'#2f2538',{u:26}),[x,-430,z,26,170,26,'#8b93a8'],[x,-246,z,22,30,22,'#ffb36b']])]);
   const dark='#150f18',s=[[0,T-20,far,E*2,20,4,'#8b93a8']];
   const pink=spot(-HX*.9,-250,P?260:430,'#7a1450',P?190:280),blue=spot(HX*1.05,-190,P?250:420,'#0c4a74',P?190:300),low=spot(HX*1.1,230,330,'#3a1660');g.add(pink,blue,low);
   const ax=P?-160:-M-6,az=P?-312:10;s.push(...shadow(ax,az,48,dark),...disc(ax,T,az,46,5,'#39424f'),...disc(ax,T+5,az,46,13,'#566273',{inner:34}),...disc(ax,T+5,az,33,2,'#4a4650'),[ax-10,T+7,az+8,16,3,10,'#8d8890'],[ax+12,T+7,az-10,12,3,12,'#6f6a75'],
@@ -198,6 +212,13 @@ function bench({P,HX}){
     let v=b+Math.sin(x*.013+r*2.1)*3+Math.sin(x*.041+r*5)*1.2;for(let i=0;i<3;i++){const dx=(x-rnd(r,i+50)*W)/2.4,dy=b-row*(.25+.5*rnd(r,i+60)),d=Math.hypot(dx,dy);if(d<3.2)return d<1.8?'#2f2117':'#4a3423';if(d<8)return w[Math.floor(d)%2?1:3];if(d<26)v+=Math.sign(dy||1)*(26-d)*-.22}
     const l=Math.floor(v/1.5),q=rnd(l+r*97,Math.floor((x+rnd(l,r)*90)/(34+r*5))),f=rnd(x,y+r);return w[q<.1?0:q<.28?1:q<.5?2:q>.9?4:f<.05?2:3]});top.position.set(0,T,(F+B)/2);
   const ground=sheet(3200,2400,10,(x,y)=>{const f=rnd(x,y),edge=72+Math.sin(x*.05)*4+Math.sin(x*.21)*2;if(y>edge)return f>.985?pick(['#a8642c','#b98a34','#8a4a26'],x,y):f>.94?'#a39580':pick(['#8c7f69','#857862','#938670'],x,y);if(f>.985)return pick(['#a8642c','#b98a34','#8a4a26'],x,y);const m=rnd(Math.floor(x/5),Math.floor(y/5))*.5+f*.5;return m<.3?'#3b4a2a':m<.62?'#435230':'#4c5a35'});ground.position.set(0,FL,0);g.add(ground,top);
+  // bushes, trees, a lamp post and another bench, with a hedge at the back
+  {const GREEN=['#33451f','#3b4f25','#2d3d1c','#47592b'],AUTUMN=['#8a4a26','#a8642c','#7a5a24','#9c5a2a'],clump=(x,y,z,w,tones,i)=>many(7,k=>{const a=rnd(i,k+100)*6.3,q=k?w*.42:0,e=w*(k?.62+rnd(i,k+110)*.2:1);return[[x+Math.cos(a)*q,y+(k?rnd(i,k+120)*w*.35:0),z+Math.sin(a)*q,e,e*.72,e,pick(tones,i,k+130)]]});
+   yonder(g,FL,['#415030','#46552f','#3d4b2c','#4a5834'],40,[...many(30,i=>[[(i-14.5)*280,FL,-1540+rnd(i,95)*50,284,230+rnd(i,96)*90,150,GREEN[i%4]],[(i-14.5)*280+60,FL+190,-1520,150,90+rnd(i,97)*70,130,GREEN[(i+2)%4]]]),
+     ...[[-1500,-1150],[-900,-1330],[820,-1290],[1560,-1060],[-2050,-500],[2120,-420]].flatMap(([x,z],i)=>[[x,FL,z,74,330,74,'#4a3524'],[x+30,FL,z+24,40,26,40,'#3f2d1e'],...clump(x,FL+290,z,300,i%2?AUTUMN:GREEN,i)]),
+     ...[[-1380,-700],[-431,-1171],[333,-1123],[1360,-720],[1800,-760],[-1760,-820]].flatMap(([x,z],i)=>clump(x,FL,z,130,GREEN,i+20)),
+     ...[[-60,-1260]].flatMap(([x,z])=>[[x,FL+70,z,360,14,90,'#7b5d41'],[x,FL+120,z-48,360,60,14,'#74573c'],[x-140,FL,z,20,70,80,'#33343a'],[x+140,FL,z,20,70,80,'#33343a']]),
+     [480,FL,-1000,26,470,26,'#23262f'],[480,FL,-1000,60,18,60,'#23262f'],[480,FL+470,-1000,64,54,64,'#f0d48a'],[480,FL+524,-1000,84,14,84,'#23262f']])}
   const dark='#48362a',s=[[0,T-20,B,W*2,20,4,'#5a432f']];
   // the edges: each plank ends a little further in or out, with a chipped, paler end, and the long side shows its grain
   for(let r=0;r<5;r++)for(const d of[-1,1]){const w=WOOD[Math.floor(rnd(r,2)*3)],z0=B+r*D/5+6,n=Math.floor((D/5-8)/6),out=8+rnd(r,d+70)*16;
