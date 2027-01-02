@@ -16,7 +16,7 @@ let R;
 try{R=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'})}catch(e){const n=document.createElement('div');n.id='no3d';
 n.innerHTML=/^fr/.test(navigator.language)?'<p>Ce navigateur ne peut pas lancer la 3D. Essaie un autre navigateur, ou mets celui-ci à jour.</p>':'<p>This browser could not start 3D. Try another browser, or update this one.</p>';document.body.appendChild(n);throw e}
 R.setPixelRatio(Math.min(devicePixelRatio,2));R.setClearColor(0x1b1f3a);R.autoClear=false;
-R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.shadowMap.autoUpdate=false;
+R.shadowMap.enabled=true;R.shadowMap.type=THREE.BasicShadowMap;R.shadowMap.autoUpdate=false;
 // The size the table is really shown at. Phone browsers can report a wrong window size while they open.
 let VW=innerWidth,VH=innerHeight;
 const el=R.domElement;el.setAttribute('role','application');
@@ -27,7 +27,7 @@ const A=new THREE.AmbientLight(0xffffff,.64);S.add(A);
 const L=new THREE.DirectionalLight(0xffffff,.48);L.position.set(-200,520,260);L.castShadow=true;
 // Without a graphics card, or with it switched off in the browser, the processor draws everything: start light.
 const gl=R.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info'),weak=!!info&&/swiftshader|llvmpipe|basic render|software/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
-L.shadow.mapSize.setScalar(weak?1024:2048);Object.assign(L.shadow.camera,{left:-340,right:340,top:330,bottom:-330,near:50,far:1100});L.shadow.bias=-.001;L.shadow.normalBias=1.6;S.add(L);
+L.shadow.mapSize.setScalar(weak?1024:2048);Object.assign(L.shadow.camera,{left:-560,right:560,top:430,bottom:-400,near:50,far:1300});L.shadow.bias=-.001;L.shadow.normalBias=2.2;S.add(L);
 const V3=THREE.Vector3,Q4=THREE.Quaternion,box=new THREE.BoxGeometry(1,1,1),o=new THREE.Object3D(),k=new THREE.Color();
 const rnd=(a,b=0)=>{const n=Math.sin(a*12.9898+b*78.233)*43758.5453;return n-Math.floor(n)};
 const clamp=v=>Math.min(1,Math.max(0,v)),smooth=v=>{v=clamp(v);return v*v*(3-2*v)};
@@ -482,15 +482,15 @@ function paintCounts(deck,pile,cut,foe){
   dirty=true;
 }
 function counts(){
-  if(!playing)return;const v=seen||gameState,hide=mode()==='nightmare',n=(id,val,x,y,z)=>{const e=$(id);e.hidden=val===null||!!gameState.winner||!gameState.turn;if(e.hidden)return;e.textContent=val;pin.set(x,y,z).project(C);
-    e.style.transform=`translate(${((pin.x+1)/2*VW).toFixed(1)}px,${((1-pin.y)/2*VH).toFixed(1)}px) translate(-50%,-50%)`};
+  if(!playing)return;const v=seen||gameState,hide=mode()==='nightmare',n=(id,val,x,y,z,side='-50%')=>{const e=$(id);e.hidden=val===null||!!gameState.winner||!gameState.turn;if(e.hidden)return;e.textContent=val;pin.set(x,y,z).project(C);
+    e.style.transform=`translate(${((pin.x+1)/2*VW).toFixed(1)}px,${((1-pin.y)/2*VH).toFixed(1)}px) translate(${side},-50%)`};
   const on=!gameState.winner&&gameState.turn;paintCounts(on?v.deck.length:0,on&&!hide?v.pile.length:0,on?v.discardOut.length:0,on&&!hide&&!(role&&net.name)?v.ai.hand.length:0);
   const who=role&&net.name;let name=null,left=v.ai.hand.length&&!hide?v.ai.hand.length:0;
   if(who){const b=getBanner(net.banner);name=who+(left?` (${left})`:'');const e=$('nAi'),c=net.ranked&&net.elo!=null?eloTier(net.elo).color:'#fff';
-    e.style.color=c;Wares.wear(e,net.banner);e.style.webkitTextStroke=b&&isColorTooClose(c,b.color)?'.5px '+darkenColor(b.color):''}
+    e.style.color=c;Wares.wear(e,net.banner,undefined,true);e.style.webkitTextStroke=b&&isColorTooClose(c,b.color)?'.5px '+darkenColor(b.color):''}
   else{Wares.wear($('nAi'),null);$('nAi').removeAttribute('style')}
   // beside the other player's hand, never on their cards
-  if(P)n('nAi',name,0,96,-HZ-58);else n('nAi',name,-Math.max(208,Math.min(40,left>1?HX*1.25/(left-1):0)*(left-1)/2+150),2,-HZ-32);
+  if(P)n('nAi',name,0,96,-HZ-58);else n('nAi',name,-Math.max(208,Math.min(40,left>1?HX*1.25/(left-1):0)*(left-1)/2+150)+66,2,-HZ-34,'-100%');
 }
 // A picture of a small scene with a see-through background, for the banners.
 function photo(scene,cam,w,h){
@@ -762,25 +762,27 @@ async function leave(){
   await loadDeck(null);if(id!==run)return;const fresh=!cards.size;if(fresh){fill(shuffle(buildDeck()));piled=null}for(const u of cards.values())u.front.material=lit;
   if(!fresh){const L=await gather(id);if(!L)return;piled=L.reverse()}decorate();
 }
-let before=0,drawn=0,slow=0,seenFrames=0,sharp=weak?.75:Math.min(devicePixelRatio,2);if(weak)R.setPixelRatio(sharp);
+let before=0,slow=0,seenFrames=0,sharp=weak?.75:Math.min(devicePixelRatio,2);if(weak)R.setPixelRatio(sharp);
 // If frames keep coming late while something moves, draw fewer pixels, a step at a time.
 // If even the last step does not help, the phone or browser limits the frames itself, so the picture gets sharp again.
 let pacing=!weak,spent=0,first=0;
 // Fast screens (120, 144, 165 Hz...) get every second, third or fourth frame, always evenly spaced, so a movement never stutters.
-let period=16.7,every=1,frame=0,shadowTurn=0;
+let period=16.7,every=1,frame=0;
 function even(raw){if(raw>2&&raw<30)period+=(raw-period)*.06;if(++frame%24===0)every=Math.max(1,Math.floor(17.4/period));return frame%every===0}
+// `gap` is the wait for the next frame after one that was drawn. How often the game chooses to draw says nothing: an idle table draws 30 times a second on purpose.
+let drew=false,tired=false;
 function pace(gap){
-  if(!pacing||gap>120)return; // a pause, not a slow frame
-  spent+=gap;seenFrames++;if(gap>Math.max(22,every*period*1.4))slow++;if(seenFrames<45)return;
-  const late=slow>12,mean=spent/seenFrames;seenFrames=slow=spent=0;if(!late)return;first=first||mean;
+  if(gap>120)return; // a pause, not a slow frame
+  spent+=gap;seenFrames++;if(gap>Math.max(22,period*1.5))slow++;if(seenFrames<60)return;
+  const late=slow>20,mean=spent/seenFrames;seenFrames=slow=spent=0;tired=late;if(!late||!pacing)return;first=first||mean;
   if(sharp>.75)sharp=Math.max(.75,sharp-(sharp>1?.35:.25));else{pacing=false;if(mean<first*.88)return;sharp=Math.min(devicePixelRatio,1.3)} // fewer pixels did help, so keep them
   R.setPixelRatio(sharp);dirty=true;
 }
 function tick(n){
-  const raw=n-before,dt=Math.min(100,raw),mine=even(raw);before=now=n;for(let i=timers.length-1;i>=0;i--)if(timers[i].at<=now)timers.splice(i,1)[0].r();
+  const raw=n-before,dt=Math.min(100,raw),mine=even(raw);before=now=n;if(drew){drew=false;pace(raw)}for(let i=timers.length-1;i>=0;i--)if(timers[i].at<=now)timers.splice(i,1)[0].r();
   for(const u of cards.values())if(u.mv){move(u);dirty=shade=true}
   for(let i=fx.length-1;i>=0;i--){dirty=true;if(!fx[i]())fx.splice(i,1)}
-  burn();shine();turnLight();runClock();if(places.tick(n,still,(1-gloomNow)*(1-hush),playing&&seen&&seen.ai.hand.length?Math.min(40,seen.ai.hand.length>1?HX*1.25/(seen.ai.hand.length-1):0)*(seen.ai.hand.length-1)/2+29:null,!P&&sharp>=Math.min(devicePixelRatio,2)?30:62))dirty=true; // smoother hands where the device keeps up
+  burn();shine();turnLight();runClock();if(places.tick(n,still,(1-gloomNow)*(1-hush),playing&&seen&&seen.ai.hand.length?Math.min(40,seen.ai.hand.length>1?HX*1.25/(seen.ai.hand.length-1):0)*(seen.ai.hand.length-1)/2+29:null,tired?45:30,near<1))dirty=shade=true; // smoother hands where the device keeps up
 
   if(gloomNow!==gloomTo){gloomNow=still||Math.abs(gloomTo-gloomNow)<.02?gloomTo:gloomNow+(gloomTo-gloomNow)*Math.min(1,dt/120);look();dirty=true}
   if(Blocks.more)dirty=true;
@@ -788,7 +790,7 @@ function tick(n){
   else if(!playing&&!showing&&!still&&mine){look();dirty=true;
     if(n>flipAt&&cards.size){flipAt=n+1400;const i=Math.floor(Math.random()*ringed()),u=piled&&piled[i];if(u&&!u.mv){facing[i]=!facing[i];go(u,ring(i,facing[i]),{force:true,dur:700,arc:60})}}}
   if(!playing&&!document.hidden&&Wares.draw(R,n,still))dirty=true;
-  if(dirty&&mine&&!document.hidden){if(shade&&(playing||showing||++shadowTurn%3===0)){R.shadowMap.needsUpdate=true;shade=false}const gap=n-drawn;drawn=n;cull();R.setViewport(0,0,VW,VH);R.clear();R.render(S,C);if(logoBox&&logoBox.height&&!playing)drawLogo();Blocks.draw(R,n,VW,VH,still,playing);dirty=false;pace(gap)}
+  if(dirty&&mine&&!document.hidden){if(shade){R.shadowMap.needsUpdate=true;shade=false}drew=true;cull();R.setViewport(0,0,VW,VH);R.clear();R.render(S,C);if(logoBox&&logoBox.height&&!playing)drawLogo();Blocks.draw(R,n,VW,VH,still,playing);dirty=false}
 }
 fromHash();
 requestAnimationFrame(function loop(n){tick(n);requestAnimationFrame(loop)});
