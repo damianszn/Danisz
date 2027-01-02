@@ -30,12 +30,22 @@ S.menu={
     put(`<div id="logo" role="heading" aria-level="1" aria-label="Danisz"></div><div class="grid six">
       ${btn('ai',t('menuVsAI'),go('difficulty'))}${btn('ranked',t('menuRanked'),go('online-lobby',{ranked:true}))}
       ${btn('online',t('menuOnline'),go('online-lobby',{ranked:false}))}${btn('ffa',t('menuFFA'),null,{off:true,sub:t('comingSoon')})}
-      ${btn('rules',t('rulesBtn'),()=>window.__openTutorial&&window.__openTutorial(),{cls:'blue'})}${btn('tuto',t('tutorialBtn'),null,{off:true,sub:t('comingSoon')})}</div>
+      ${btn('rules',t('rulesBtn'),go('rules'),{cls:'blue'})}${btn('tuto',t('tutorialBtn'),go('main',{learn:true}),{cls:'blue'})}</div>
       <div class="foot"><button type="button" data-go="priv">Hugin Corp™</button><span>${esc(t('lastUpdateLabel'))} ${LAST_UPDATE}</span></div>`);
     clickers.set('priv',()=>window.__openPrivacyPolicy&&window.__openPrivacyPolicy());
     Table.logo();const r=document.getElementById('logo').getBoundingClientRect();
     if(window.__setAccountHintAvail)window.__setAccountHintAvail(r.right,screen.clientWidth);if(window.__setShopBubblePos)window.__setShopBubblePos(r.left,screen.clientWidth);
   }
+};
+// The rules on one page, in as few words as possible. The tutorial shows the rest on the table.
+S.rules={
+  create(){this.render()},
+  render(){
+    const img=r=>`<img src="voxel/cards/${RANK_TO_FILE[r]}" alt="${r}">`,same=(l,ok)=>`<span>${[...l].map(img).join('')}<b class="${ok?'':'no'}">${ok?'✓':'✗'}</b></span>`;
+    put(back(()=>game.scene.start('menu'))+`<h1 data-vt="ice">${esc(t('rulesBtn'))}</h1><div class="setup rules"><section class="block"><p class="goal">${esc(t('rulesGoal'))}</p>
+      <ul>${t('rulesPlay').split('\n').map(l=>`<li>${esc(l)}</li>`).join('')}</ul><div class="same">${same('KKK3',1)}${same('KK3K',0)}</div><p>${esc(t('rulesCut'))}</p></section>
+      <div class="side"><section class="block"><h2>${esc(t('rulesPowers'))}</h2><div class="powers">${['2','3','10','A','7','8'].map(r=>`<div>${img(r)}<span>${esc(t('tutorialBubble'+r))}</span></div>`).join('')}</div><small>${esc(t('rulesJokers'))}</small></section>
+      ${btn('tuto',t('tutorialBtn'),()=>game.scene.start('main',{learn:true}),{cls:'main'})}</div></div>`,true)}
 };
 S.difficulty={
   create(){this.render()},
@@ -140,7 +150,7 @@ S['vs-intro']={
   render(){put(`<div class="versus">${this.side(this.d.me)}<b>VS</b>${this.side(this.d.opponent)}</div>`,true);for(const e of screen.querySelectorAll('[data-wear]'))Wares.wear(e,e.dataset.wear)}
 };
 S.main={
-  create(){put('');screen.hidden=true;const m=window.__onlineMatch;window.__onlineMatch=null;Table.enter(m||null)},
+  create(d){put('');screen.hidden=true;const m=window.__onlineMatch;window.__onlineMatch=null;Table.enter(m||null,!m&&!!(d&&d.learn))},
   shutdown(){screen.hidden=false;Table.leave()},
   render(){Table.refresh()}
 };

@@ -23,7 +23,7 @@ canvas:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid 
 .vx small{animation:appear .2s .15s both}body.still .vx small{animation:none}@keyframes appear{from{opacity:0}}
 [data-vt]{color:transparent!important;text-shadow:none!important;user-select:none}
 /* The same blocks, flat, for the buttons inside the game's own panels. */
-#account-panel button.primary,#online-join-btn,.shop-banner-btn,#tutorial-prev-btn,#tutorial-next-btn{
+#account-panel button.primary,#online-join-btn,.shop-banner-btn{
   font:16px/1 var(--blocks);min-height:46px;padding:6px 12px 14px;border:0;border-radius:0;cursor:pointer;background:var(--tan);color:#45220f;
   box-shadow:inset 0 3px 0 #f0c48e,inset 0 -8px 0 var(--tan2);clip-path:var(--notch);-webkit-tap-highlight-color:transparent}
 #account-panel button.primary:active,#online-join-btn:active,.shop-banner-btn:active:not(:disabled){padding-top:12px;padding-bottom:8px;box-shadow:inset 0 3px 0 var(--tan2),inset 0 -2px 0 var(--tan2)}
@@ -91,7 +91,7 @@ table.ranks td:first-child{width:34px;text-align:center}table.ranks :is(td,th):l
 /* ---------- The game's own panels, in blocks ---------- */
 #ui-bar button{width:36px;height:36px;color:var(--ice);font-size:20px;opacity:1}
 #account-bar button{color:var(--ice);opacity:1}
-#lang-popup,#account-panel,#online-join-panel,#tutorial-modal,#privacy-modal,#shop-modal,#personalize-modal{background:var(--block);color:var(--ice);border:0;border-radius:0;clip-path:var(--notch);box-shadow:inset 0 4px 0 #414a85,inset 0 -6px 0 #1f2549}
+#lang-popup,#account-panel,#online-join-panel,#privacy-modal,#shop-modal,#personalize-modal{background:var(--block);color:var(--ice);border:0;border-radius:0;clip-path:var(--notch);box-shadow:inset 0 4px 0 #414a85,inset 0 -6px 0 #1f2549}
 #lang-popup{padding:14px}#settings-title,#lang-popup button{color:#aebbe6}#lang-popup button.active,#lang-popup button:hover{color:#fff}#settings-col-divider{background:#4a5496}
 #account-panel{padding:16px 16px 22px;width:290px}
 #account-panel input:not([type=checkbox]),#online-join-input{background:var(--night);border:0;border-radius:0;color:#fff;box-shadow:inset 0 3px 0 #11142a}
@@ -100,21 +100,17 @@ table.ranks td:first-child{width:34px;text-align:center}table.ranks :is(td,th):l
 #account-panel button.secondary,.shop-banner-btn.unequip{background:var(--blue);color:#fff;border:0;border-radius:0;font-size:17px;box-shadow:inset 0 -4px 0 var(--blue2);clip-path:none}
 #account-panel button.danger{border:0;color:#ffb3ba;opacity:1}
 #account-panel button.primary{font-size:11px;min-height:44px}
-#account-pseudo-display,#account-topscores-title,#shop-title,#personalize-title,#privacy-title,.tutorial-slide-title{color:var(--tan)}
+#account-pseudo-display,#account-topscores-title,#shop-title,#personalize-title,#privacy-title{color:var(--tan)}
 #shop-modal h3,#personalize-modal h3,#privacy-modal h3{color:#fff}
 #account-elo-display,#account-stats,#account-consent-label,.topscore-row span:first-child,.online-match-row .row2,#shop-guest-msg,#personalize-empty-msg,.shop-soon,.shop-banner-price,#privacy-lang-note{color:#aebbe6}
 #account-consent-text a{color:#fff}#account-error,#online-join-error,#shop-msg{color:#ffb3ba}
 #account-medals-count,.online-match-row{border-color:#4a5496}
-#tutorial-overlay,#privacy-overlay,#shop-overlay,#personalize-overlay{background:#1b1f3ab3}
-#tutorial-close-btn,#privacy-close-btn,#shop-close-btn,#personalize-close-btn{color:#fff;opacity:1;min-width:44px;min-height:44px;top:8px;right:8px}
+#privacy-overlay,#shop-overlay,#personalize-overlay{background:#1b1f3ab3}
+#privacy-close-btn,#shop-close-btn,#personalize-close-btn{color:#fff;opacity:1;min-width:44px;min-height:44px;top:8px;right:8px}
 .shop-banner-card{background:var(--well);border:0;border-radius:0;clip-path:var(--notch);padding:14px 10px}
 .shop-banner-preview{border-radius:0}.shop-banner-btn{font:17px/1 var(--text);min-height:42px;padding:4px 8px 10px}
 .shop-banner-btn.equipped{background:#3c7a4a;color:#fff;box-shadow:inset 0 4px 0 #6fb57f,inset 0 -8px 0 #265231}
-.shop-banner-preview img,#tutorial-modal img{image-rendering:pixelated;border-radius:0!important;box-shadow:0 4px 0 #11142a!important}
-#tutorial-modal{color:var(--ice)}.tutorial-intro,.tutorial-card-bubble .bubble{color:var(--ice)}.tutorial-intro-note{background:var(--well);border-left-color:var(--tan);border-radius:0;color:var(--ice)}
-.tutorial-card-bubble .bubble{background:var(--well);border:0;border-radius:0;font-size:15px}.tutorial-joker-frame{border-color:var(--tan);border-radius:0}.tutorial-joker-label{color:var(--tan);opacity:1}
-#tutorial-nav{border-color:#4a5496}#tutorial-prev-btn,#tutorial-next-btn{width:52px;height:44px;min-height:44px;padding:0 0 6px}
-.tutorial-dot{border-radius:0;background:#4a5496}.tutorial-dot.active{background:var(--tan)}
+.shop-banner-preview img{image-rendering:pixelated;border-radius:0!important;box-shadow:0 4px 0 #11142a!important}
 #shop-bubble{border:0;border-radius:0;background:var(--tan);clip-path:var(--notch);box-shadow:inset 0 4px 0 #f0c48e,inset 0 -7px 0 var(--tan2)}
 #account-hint-bubble{border:0;border-radius:0;background:var(--tan);color:var(--night);box-shadow:inset 0 -5px 0 var(--tan2);padding-bottom:13px}
 #account-hint-bubble::after{display:none}#account-hint-bubble::before{border-bottom-color:var(--tan)}
@@ -135,7 +131,7 @@ table.ranks td:first-child{width:34px;text-align:center}table.ranks :is(td,th):l
 @media(max-width:600px){.foot{font-size:14px;white-space:nowrap}}
 /* Sizes that suit the two fonts: the block letters are only sharp at multiples of 8. */
 #lang-popup,#lang-popup button{font:20px/1.1 var(--text)}#settings-title{font:16px/1 var(--blocks);letter-spacing:0}#lang-popup button{padding:8px 12px}#lang-popup .flag{border-radius:0;shape-rendering:crispEdges}
-#shop-title,#personalize-title,#privacy-title,.tutorial-slide-title{font:24px/1.25 var(--blocks)!important;padding-right:44px}
+#shop-title,#personalize-title,#privacy-title{font:24px/1.25 var(--blocks)!important;padding-right:44px}
 #shop-modal h3,#personalize-modal h3,#privacy-modal h3{font:16px/1.3 var(--blocks)!important}
 #account-pseudo-display{font:24px/1.2 var(--blocks)}#account-topscores-title{font:16px/1.3 var(--blocks)}
 #account-panel,#account-panel :is(.account-label,#account-elo-display,#account-stats,.topscore-row,#account-medals-count,.online-match-row,input,#account-error){font-size:19px}
@@ -148,23 +144,22 @@ table.ranks td:first-child{width:34px;text-align:center}table.ranks :is(td,th):l
 /* A phone on its side: the rules and the deal button fit without scrolling. */
 @media(max-height:480px){.setup{gap:10px}.setup .side{gap:10px}.block{padding:10px 14px 14px}.block h2{font-size:16px;margin-bottom:8px}.block li{font-size:17px;line-height:1.15;margin-bottom:5px}.block li canvas.px{width:20px;height:20px;vertical-align:-5px}.setup .vx{min-height:52px}.vx:has(small){min-height:78px}.vx small{font-size:17px}}
 /* ---------- Panels as thick blocks, with the thin line of the cards ---------- */
-#lang-popup,#account-panel,#online-join-panel,#tutorial-modal,#privacy-modal,#shop-modal,#personalize-modal,.block{
+#lang-popup,#account-panel,#online-join-panel,#privacy-modal,#shop-modal,#personalize-modal,.block{
   background:var(--block) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='136' shape-rendering='crispEdges'%3E%3Crect x='16' y='24' width='8' height='8' fill='%23272d57'/%3E%3Crect x='24' y='32' width='8' height='8' fill='%23323a6c'/%3E%3Crect x='96' y='8' width='8' height='8' fill='%23272d57'/%3E%3Crect x='128' y='64' width='8' height='8' fill='%23323a6c'/%3E%3Crect x='56' y='88' width='8' height='8' fill='%23272d57'/%3E%3Crect x='64' y='88' width='8' height='8' fill='%23323a6c'/%3E%3Crect x='120' y='112' width='8' height='8' fill='%23272d57'/%3E%3Crect x='8' y='120' width='8' height='8' fill='%23323a6c'/%3E%3C/svg%3E");box-shadow:inset 0 4px 0 #4a5496,inset 0 -14px 0 #1f2549,inset 0 -16px 0 #171c3c,inset 8px 0 0 var(--block),inset -8px 0 0 var(--block),inset 0 10px 0 var(--block),inset 0 -22px 0 var(--block),inset 0 0 0 10px #4a5496}
-#shop-modal,#personalize-modal,#tutorial-modal,#privacy-modal{padding:30px 28px 42px}#account-panel{padding:22px 20px 36px;width:312px}#lang-popup{padding:18px 16px 32px}.block{padding:22px 24px 36px}#online-join-panel{padding:18px 18px 32px;width:300px}
+#shop-modal,#personalize-modal,#privacy-modal{padding:30px 28px 42px}#account-panel{padding:22px 20px 36px;width:312px}#lang-popup{padding:18px 16px 32px}.block{padding:22px 24px 36px}#online-join-panel{padding:18px 18px 32px;width:300px}
 /* Wood = buy or go on, card face = put on, card back = take off. */
-#account-panel button.primary,#online-join-btn,.shop-banner-btn,#tutorial-prev-btn,#tutorial-next-btn{background:var(--tan) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='40' shape-rendering='crispEdges'%3E%3Crect x='8' y='8' width='8' height='8' fill='%23cd9259'/%3E%3Crect x='40' y='24' width='8' height='8' fill='%23e4b077'/%3E%3Crect x='72' y='8' width='8' height='8' fill='%23cd9259'/%3E%3Crect x='96' y='24' width='8' height='8' fill='%23e4b077'/%3E%3Crect x='56' y='0' width='8' height='8' fill='%23cd9259'/%3E%3C/svg%3E");color:#45220f;font:16px/1 var(--blocks);padding:4px 10px 14px;min-height:50px;
+#account-panel button.primary,#online-join-btn,.shop-banner-btn{background:var(--tan) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='40' shape-rendering='crispEdges'%3E%3Crect x='8' y='8' width='8' height='8' fill='%23cd9259'/%3E%3Crect x='40' y='24' width='8' height='8' fill='%23e4b077'/%3E%3Crect x='72' y='8' width='8' height='8' fill='%23cd9259'/%3E%3Crect x='96' y='24' width='8' height='8' fill='%23e4b077'/%3E%3Crect x='56' y='0' width='8' height='8' fill='%23cd9259'/%3E%3C/svg%3E");color:#45220f;font:16px/1 var(--blocks);padding:4px 10px 14px;min-height:50px;
   box-shadow:inset 0 3px 0 #f0c48e,inset 0 -10px 0 var(--tan2);transition:transform .08s steps(2)}
 .shop-banner-card .shop-banner-btn[data-look=own]{background:#cbdbfc url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='40' shape-rendering='crispEdges'%3E%3Crect x='8' y='8' width='8' height='8' fill='%23bdcef6'/%3E%3Crect x='40' y='24' width='8' height='8' fill='%23dce7ff'/%3E%3Crect x='72' y='8' width='8' height='8' fill='%23bdcef6'/%3E%3Crect x='96' y='24' width='8' height='8' fill='%23dce7ff'/%3E%3Crect x='56' y='0' width='8' height='8' fill='%23bdcef6'/%3E%3C/svg%3E");color:#37439b;box-shadow:inset 0 3px 0 #fff,inset 0 -10px 0 var(--blue)}
 .shop-banner-card .shop-banner-btn.equipped,#account-panel button.secondary{background:var(--blue) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='112' height='40' shape-rendering='crispEdges'%3E%3Crect x='8' y='8' width='8' height='8' fill='%235063d5'/%3E%3Crect x='40' y='24' width='8' height='8' fill='%236779ea'/%3E%3Crect x='72' y='8' width='8' height='8' fill='%235063d5'/%3E%3Crect x='96' y='24' width='8' height='8' fill='%236779ea'/%3E%3Crect x='56' y='0' width='8' height='8' fill='%235063d5'/%3E%3C/svg%3E");color:#fff;box-shadow:inset 0 3px 0 #8d9bf0,inset 0 -10px 0 var(--blue2);clip-path:var(--notch);font:16px/1 var(--blocks);min-height:50px;padding:4px 10px 14px}
 .shop-banner-btn:disabled,#account-panel button:disabled{background:#333a68!important;color:#98a3d3!important;box-shadow:inset 0 3px 0 #454e86,inset 0 -10px 0 #232849!important;opacity:1!important}
-@media(hover:hover){:is(.shop-banner-btn,#account-panel button.primary,#account-panel button.secondary,#online-join-btn,#tutorial-prev-btn,#tutorial-next-btn):hover:not(:disabled){transform:translateY(-3px)}}
-:is(.shop-banner-btn,#account-panel button.primary,#account-panel button.secondary,#online-join-btn,#tutorial-prev-btn,#tutorial-next-btn):active:not(:disabled){transform:translateY(3px)}
+@media(hover:hover){:is(.shop-banner-btn,#account-panel button.primary,#account-panel button.secondary,#online-join-btn):hover:not(:disabled){transform:translateY(-3px)}}
+:is(.shop-banner-btn,#account-panel button.primary,#account-panel button.secondary,#online-join-btn):active:not(:disabled){transform:translateY(3px)}
 .shop-banner-card{background:var(--well);box-shadow:inset 0 4px 0 #151938,inset 0 -4px 0 #3c4580;padding:16px 12px 18px;gap:8px;justify-content:space-between}
 .shop-banner-card:has(.equipped){background:#2b3a78;box-shadow:inset 0 0 0 4px var(--blue)}
 .shop-banner-preview:not(:has(img)){clip-path:var(--notch);padding:8px 14px 10px;font-size:22px}.shop-banner-preview img{width:80px;height:110px}
 .shop-banner-price{font-size:20px;color:var(--ice)}#shop-currency{font-size:24px}#shop-guest-msg,#shop-msg,.shop-soon,#personalize-empty-msg{font-size:20px}
-.tutorial-mini-card,#tutorial-modal img{image-rendering:pixelated}
-@media(max-height:480px){.block{padding:12px 16px 22px;box-shadow:inset 0 4px 0 #4a5496,inset 0 -10px 0 #1f2549}.setup{gap:8px}#shop-modal,#personalize-modal,#tutorial-modal,#privacy-modal{padding-top:22px;max-height:94vh}}
+@media(max-height:480px){.block{padding:12px 16px 22px;box-shadow:inset 0 4px 0 #4a5496,inset 0 -10px 0 #1f2549}.setup{gap:8px}#shop-modal,#personalize-modal,#privacy-modal{padding-top:22px;max-height:94vh}}
 /* Banners: a voxel plate (wares.js) with an emblem at both ends. --wh is its height; an end is 17 blocks wide for 19 high. */
 [data-ware]{--wh:30px;box-sizing:border-box;display:inline-block;height:var(--wh);line-height:calc(var(--wh)*.82)!important;padding:0 2px!important;border:0 solid transparent;border-width:0 calc(var(--wh)*17/19)!important;background:none!important;clip-path:none!important;box-shadow:none!important;white-space:nowrap;max-width:100%;text-shadow:0 2px 0 var(--edge),1px 0 0 var(--edge),-1px 0 0 var(--edge),0 -1px 0 var(--edge),1px 1px 0 var(--edge),-1px 1px 0 var(--edge)!important;-webkit-text-stroke:0!important;overflow:hidden;text-overflow:ellipsis}
 .shop-banner-preview[data-ware]{--wh:46px}#account-pseudo-display[data-ware]{--wh:40px}.who span[data-ware]{--wh:58px}#nAi[data-ware]{--wh:34px}
@@ -201,3 +196,14 @@ table.ranks :is(td,th):last-child{white-space:nowrap}table.ranks .me td:nth-chil
 /* a long ranking scrolls inside its panel and never runs over the panel's edge; in a low window the rows move closer so that ten fit */
 @media(min-aspect-ratio:1/1) and (min-height:481px){.setup>.block{display:flex;flex-direction:column;overflow:hidden}.setup>.block .scroll{min-height:0;overflow:auto}.setup>.block>:not(.scroll){flex:none}}
 @media(min-height:481px) and (max-height:680px){.setup>.block{padding:14px 20px 26px}.setup>.block h2{margin-bottom:4px}.setup table.ranks :is(td,th){padding-top:1px;padding-bottom:1px;line-height:1.15}.setup table.ranks .low small{display:inline;margin-right:8px}}
+
+/* ---------- Rules and the first game ---------- */
+.rules p.goal{margin:0 0 12px;font-size:22px;color:var(--tan)}.rules .block{align-self:stretch;padding-bottom:28px}.rules li{margin-bottom:6px}.rules .same{display:flex;flex-wrap:wrap;gap:6px 4px;align-items:center;margin:10px 0 8px}.rules img{width:40px;height:55px;image-rendering:pixelated;box-shadow:0 4px 0 #11142a}
+.rules .same b{margin:0 10px 0 4px;font:16px/1 var(--blocks);color:#8fdc9c}.rules .same b.no{color:#ffb3ba}.rules p{margin:0;font-size:20px;line-height:1.2}
+.powers{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;margin:0 0 14px}.powers div{display:flex;gap:12px;align-items:center;font-size:19px;line-height:1.15}.powers img{flex:none}.rules small{display:block;font-size:18px;line-height:1.2;color:#aebbe6}
+#hud.learn #log{margin-top:8px;padding:12px 16px 18px;max-width:34ch;min-height:0;font-size:22px;color:#fff;background:var(--block);box-shadow:inset 0 3px 0 #414a85,inset 0 -6px 0 #1f2549;clip-path:var(--notch);text-shadow:none}#hud.learn #log:empty{visibility:hidden}
+@media(max-width:600px) and (min-height:481px){#hud.learn #log{font-size:19px;padding:8px 12px 14px}.rules img{width:32px;height:44px}.powers{gap:10px}.powers div{font-size:17px;gap:8px}}
+@media(max-height:480px){#hud.learn #log{font-size:17px;padding:8px 10px 14px;max-width:25vw}.rules img{width:32px;height:44px}.powers div,.rules p,.rules small{font-size:16px}.rules p.goal{font-size:18px;margin-bottom:6px}}
+.rules .same span{display:flex;gap:4px;align-items:center}.rules .block ul{margin-top:12px}
+@media(max-height:480px){.rules .powers{gap:6px 12px}.rules .powers div{font-size:15px}.rules .block ul{margin-top:6px}}
+@media(max-width:600px){#end #endWord{font-size:11vw}}
