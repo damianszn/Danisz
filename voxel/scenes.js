@@ -26,10 +26,10 @@ const LABEL={easy:'diffEasy',normal:'diffNormal',hard:'diffHard',nightmare:'diff
 S.menu={
   create(){this.render()},
   render(){
-    const go=(k,d)=>()=>game.scene.start(k,d);
+    const go=(k,d)=>()=>game.scene.start(k,d),open=Resume.pending(),on=k=>open===k?{sub:t('resumeSub'),cls:'main'}:{};
     put(`<div id="logo" role="heading" aria-level="1" aria-label="Danisz"></div><div class="grid six">
-      ${btn('ai',t('menuVsAI'),go('difficulty'))}${btn('ranked',t('menuRanked'),go('online-lobby',{ranked:true}))}
-      ${btn('online',t('menuOnline'),go('online-lobby',{ranked:false}))}${btn('ffa',t('menuFFA'),null,{off:true,sub:t('comingSoon')})}
+      ${btn('ai',t('menuVsAI'),go('difficulty'),on('ai'))}${btn('ranked',t('menuRanked'),go('online-lobby',{ranked:true}))}
+      ${btn('online',t('menuOnline'),go('online-lobby',{ranked:false}),on('online'))}${btn('ffa',t('menuFFA'),null,{off:true,sub:t('comingSoon')})}
       ${btn('rules',t('rulesBtn'),go('rules'),{cls:'blue'})}${btn('tuto',t('tutorialBtn'),go('main',{learn:true}),{cls:'blue'})}</div>
       <div class="foot"><button type="button" data-go="priv">Hugin Corp™</button><span>${esc(t('lastUpdateLabel'))} ${LAST_UPDATE}</span></div>`);
     clickers.set('priv',()=>window.__openPrivacyPolicy&&window.__openPrivacyPolicy());
@@ -150,9 +150,34 @@ S['vs-intro']={
   render(){put(`<div class="versus">${this.side(this.d.me)}<b>VS</b>${this.side(this.d.opponent)}</div>`,true);for(const e of screen.querySelectorAll('[data-wear]'))Wares.wear(e,e.dataset.wear)}
 };
 S.main={
-  create(d){put('');screen.hidden=true;const m=window.__onlineMatch;window.__onlineMatch=null;Table.enter(m||null,!m&&!!(d&&d.learn))},
+  create(d){put('');screen.hidden=true;const m=window.__onlineMatch;window.__onlineMatch=null;Table.enter(m||null,!m&&!!(d&&d.learn),d&&d.saved)},
   shutdown(){screen.hidden=false;Table.leave()},
   render(){Table.refresh()}
+};
+
+// A match that was left: go on with it, or hear how it ended.
+S.resume={
+  create(){this.text=t('resumeWait');this.done=false;this.render();this.work(turn)},
+  say(key){this.text=t(key);this.done=true;this.render()},
+  async work(at){
+    const here=()=>turn===at;await Resume.account(Resume.anyOnline()?8000:4000);if(!here())return;
+    const other=await Resume.elsewhere();if(!here())return;if(other&&Resume.pending())return this.say('otherTab');
+    const r=Resume.online(),a=Resume.ai();
+    if(r){
+      if(r.ranked||r.won!=null){ // over, or given up by leaving
+        const x=await Resume.finish({...r,won:!!r.won,forfeit:r.won==null||r.forfeit});
+        if(r.won==null&&!x.error&&DaniszOnline.sendForfeit)DaniszOnline.joinGameChannel(r.lobbyId,{}).then(()=>DaniszOnline.sendForfeit(r.mid)).then(()=>{if(game.scene.isActive('resume')||game.scene.isActive('menu'))DaniszOnline.leaveGameChannel()}).catch(()=>{});
+        if(!here())return;if(r.won==null&&!x.error)return this.say(x.iWon?'leftWon':'leftLost');return game.scene.start('menu');
+      }
+      const x=DaniszOnline.matchResult?await DaniszOnline.matchResult(r.mid).catch(()=>null):null;if(!here())return;
+      if(x){Resume.clearOnline(r.mid);return this.say(x.iWon?'leftWon':'leftLost')}
+      if(Date.now()-r.at<Resume.keep&&(r.role==='guest'||r.state)){window.__onlineMatch={...r.match,back:r.mid,tours:r.tours};return game.scene.start('main',{saved:r.state})}
+      Resume.clearOnline(r.mid);
+    }
+    if(a){difficulty=a.difficulty;return game.scene.start('main',{saved:a.state})}
+    game.scene.start('menu');
+  },
+  render(){put(`<div class="block" style="text-align:center"><p>${esc(this.text)}</p></div>${this.done?btn('ok',t('btnBackToMode'),()=>game.scene.start('menu'),{cls:'main'}):''}`)}
 };
 
 // Every effect on demand, to judge them without waiting for the right cards: open the page with #effects at the end.
@@ -176,7 +201,8 @@ game={
   scale:{resize(){Table.resize();if(now&&now!=='main')S[now].render()}},
   scene:{
     isActive:k=>now===k,getScene:k=>S[k],
-    start(k,d){const old=now;now=k;turn++;if(old&&S[old].shutdown)S[old].shutdown();shown='';if(k!=='menu')Table.noLogo();Blocks.fresh();
+    start(k,d){if((k==='difficulty'||k==='confirm'||k==='online-lobby'||k==='main'&&!window.__onlineMatch&&!(d&&(d.learn||d.saved)))&&Resume.pending())k='resume'; // first finish what is open
+      const old=now;now=k;turn++;if(old&&S[old].shutdown)S[old].shutdown();shown='';if(k!=='menu')Table.noLogo();Blocks.fresh();
       if(window.__onSceneChange)window.__onSceneChange(k);S[k].create(d);screen.scrollTop=0;document.documentElement.lang=lang}
   }
 };
@@ -195,5 +221,5 @@ function musicSwitch(){
   b.id='music-toggle-btn';b.type='button';document.getElementById('sfx-toggle-btn').after(b);b.onclick=()=>{Music.setOff(!Music.off);show()};
   const was=window.__applyLang;window.__applyLang=l=>{was(l);show()};show();
 }
-addEventListener('DOMContentLoaded',()=>{motionSwitch();musicSwitch();const all=location.hash==='#effects';if(!all)Table.leave();game.scene.start(all?'effects':'menu');if(document.fonts)document.fonts.ready.then(()=>game.scale.resize())});
+addEventListener('DOMContentLoaded',()=>{motionSwitch();musicSwitch();const all=location.hash==='#effects';if(!all)Table.leave();game.scene.start(all?'effects':Resume.anyOnline()||Resume.ai()?'resume':'menu');if(document.fonts)document.fonts.ready.then(()=>game.scale.resize())});
 }

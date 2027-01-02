@@ -493,8 +493,8 @@ function ui(){
   const canTake=(!learn||lesson()[0]==='take')&&(pile>0||choosing)&&(mode()!=='nightmare'||stuck||choosing);
   set('take',mine&&!gameState.winner,t(choosing?'btnCancel':'btnTake'));$('take').disabled=!mine||!canTake;$('take').classList.toggle('pulse',mine&&stuck);
   if(wasPlay&&document.activeElement===document.body)el.focus();
-  const over=!!gameState.winner&&!busy;hud.classList.toggle('over',over);set('end',over);$('endWord').dataset.vt=gameState.winner==='player'?'win':'lose';$('endWord').textContent=t(gameState.winner==='player'?'victory':'defeat');$('endTurns').textContent=learn?t('learnDone'):t('turnsSubtitle',{n:gameState.turnCount});
-  $('again').textContent=t(learn?'menuVsAI':'btnReplay');$('leave').textContent=t('btnBackToMode');
+  const over=!!gameState.winner&&!busy;hud.classList.toggle('over',over);set('end',over);$('endWord').dataset.vt=gameState.winner==='player'?'win':'lose';$('endWord').textContent=t(gameState.winner==='player'?'victory':'defeat');$('endTurns').textContent=learn?t('learnDone'):gameState.left?t('foeLeft'):t('turnsSubtitle',{n:gameState.turnCount});
+  $('again').style.display=gameState.left?'none':'';$('again').textContent=t(learn?'menuVsAI':'btnReplay');$('leave').textContent=t('btnBackToMode');
   gloom(over?.62:0);Blocks.stir();counts();
 }
 const pin=new V3();
@@ -560,6 +560,7 @@ function lay(v,cs){const out=a=>a.filter(c=>!has(cs,c));for(const w of['player',
 async function act(who,fn){
   const id=run;busy=true;const before=snap(),top=pileTop(gameState),pile=[...gameState.pile],res=fn();
   if(!res||!res.ok){busy=false;return false}
+  save(); // before anything is shown, so a reload cannot take a move back
   for(const b of[$('play'),$('take')]){if(document.activeElement===b)el.focus();b.hidden=true}Blocks.stir(); // the buttons are there only on your turn
   if(role==='host')send({who,res,pileTopBefore:top,pileSnapshotBefore:pile});
   await animate(who,res,before,id);if(id===run)settle(id);
@@ -578,6 +579,31 @@ function settle(id){
 }
 
 /* ---------- Two people: the host keeps the rules, the guest sends moves and shows what comes back ---------- */
+// Keeps the match for a reload. A ranked match only keeps who has to answer for it: leaving it is a loss.
+function save(){
+  if(learn||!playing||gameState.left)return;if(!role)return Resume.saveAi(difficulty,gameState);
+  if(!net||!gameState.mid)return;const w=gameState.winner;
+  Resume.saveOnline({lobbyId:net.lobbyId,mid:gameState.mid,role,ranked:net.ranked,tours:gameState.turnCount,won:w?w==='player':null,match:net.match,state:role==='host'&&!net.ranked?gameState:null});
+}
+// Signs of life between two players. Time in which this page itself slept does not count against the other one.
+let pulseAt=0,pulses=0;
+setInterval(()=>{
+  const t0=performance.now(),d=Math.min(1500,t0-pulseAt);pulseAt=t0;if(!role||!net||!playing)return;const g=net;
+  if(pulses++%5===0){if(DaniszOnline.sendAlive)DaniszOnline.sendAlive();if(!gameState.winner)Resume.touch()}
+  if(gameState.winner||!(gameState.mid||g.mid)||!(g.heard||g.back)||navigator.onLine===false)return;
+  const was=g.quiet;g.quiet+=d;if(was<Resume.warn&&g.quiet>=Resume.warn)toast('foeQuiet');
+  if(g.quiet>=Resume.out)claim();
+},1000);
+const heard=g=>{if(net!==g)return false;g.quiet=0;return true};
+// The other player is gone. The server has the last word: if they declared it first, this side lost.
+async function claim(){
+  const g=net;if(!g||g.claiming||gameState.winner)return;g.claiming=true;
+  const r=await Resume.finish({lobbyId:g.lobbyId,mid:gameState.mid||g.mid,role,won:true,tours:gameState.turnCount||g.tours||0,forfeit:true});
+  g.claiming=false;if(net!==g||gameState.winner)return;
+  if(r.error&&r.error!=='missing'){g.quiet=Resume.out-10000;return}
+  const won=r.error?true:r.iWon;run++;clock=null;queue=[];nextMove=null;busy=false;sending=0;optimistic=null;selected=[];choosing=false;drag=null;
+  gameState.winner=won?'player':'ai';gameState.left=gameState.resultSubmitted=true;if(won)sfxVictory();else sfxDefeat();show(snap());ui();
+}
 function send(ctx){DaniszOnline.sendState(Object.assign({newState:gameState,who:null,res:null,pileTopBefore:null,pileSnapshotBefore:null},ctx))}
 // The game's own networkResolveMove refuses a last hand card played together with a face-up card of the same rank,
 // although the rules allow it, and the guest then cannot go on. Look the cards up in both places.
@@ -604,9 +630,10 @@ async function apply(p){ // guest: the official state
   const id=run,before=snap(),order=new Map(gameState.player.hand.map((c,i)=>[c.id,i])),landed=optimistic,over=!!gameState.winner;
   sending=0;optimistic=null;gameState=swapStatePerspective(p.newState);
   if(!net.started||!p.res){
-    const fresh=!net.started||over;net.started=true;if(fresh)return deal(id);
-    show(snap());ui();return;
+    const fresh=!net.started||over;net.started=true;save();if(fresh)return deal(id);
+    show(snap());ui();if(queue.length)apply(queue.shift());return;
   }
+  save();
   const at=c=>order.has(c.id)?order.get(c.id):999;gameState.player.hand=gameState.player.hand.map((c,i)=>[c,i]).sort((a,b)=>at(a[0])-at(b[0])||a[1]-b[1]).map(q=>q[0]);
   busy=true;const r=p.res,ids=(r.cards||(r.card?[r.card]:[])).map(c=>c.id).join();
   await animate(swapWho(p.who),r,before,id,!r.tookPile&&landed===ids);if(id===run)settle(id);
@@ -785,27 +812,37 @@ async function deal(id){
 function restart(){
   if(role==='guest'){DaniszOnline.sendMove({kind:'rematchRequest'});$('again').disabled=true;wait(4000).then(()=>{$('again').disabled=false});return}
   if(learn)return game.scene.start('difficulty');
-  const id=++run;gameState=createGame();nextMove=null;if(role==='host')send(null);return deal(id);
+  const id=++run;gameState=createGame();nextMove=null;save();if(role==='host')send(null);return deal(id);
 }
 $('again').onclick=()=>{sfxClick();restart()};$('leave').onclick=()=>{sfxClick();game.scene.start(role||learn?'menu':'confirm')};
-async function enter(match,teach){
+async function enter(match,teach,saved){
   const id=++run,me=window.DaniszAccount?DaniszAccount.getState().profile:null,mine=me?me.equipped_card_deck:null;
-  role=match?match.role:null;net=match?{lobbyId:match.lobbyId,ranked:!!match.ranked,name:match.opponentPseudo||null,elo:match.opponentElo,banner:match.opponentBanner||null,started:false}:null;
+  role=match?match.role:null;net=match?{lobbyId:match.lobbyId,ranked:!!match.ranked,name:match.opponentPseudo||null,elo:match.opponentElo,banner:match.opponentBanner||null,started:false,match,quiet:0,heard:false,back:!!match.back,mid:match.back||null,tours:match.tours||0}:null;
   sending=0;optimistic=null;queue=[];nextMove=null;selected=[];busy=true;seen=null;hand=[];cur=0;keys=false;
-  learn=teach?1:0;gameState=role==='guest'?createEmptyOnlineState():learn?rigged():createGame();
-  clock=null;placed=false;playing=true;showing=false;hud.hidden=false;nearTo=1;if(still)near=1;el.tabIndex=0;ui();
+  learn=teach?1:0;gameState=role==='guest'?createEmptyOnlineState():learn?rigged():saved||createGame();
+  clock=null;placed=false;playing=true;showing=false;if(!learn)Resume.hold();if(role!=='guest')save();hud.hidden=false;nearTo=1;if(still)near=1;el.tabIndex=0;ui();
   // both players see the same deck, chosen as in the game
   await loadDeck(match?(role==='host'?pickShared(match.lobbyId,'deck',mine,match.opponentCardDeck):pickShared(match.lobbyId,'deck',match.opponentCardDeck,mine)):mine);
   if(id!==run)return;
   if(role==='host'){
-    let ready=false;const g=net;DaniszOnline.joinGameChannel(net.lobbyId,{onReady:()=>{if(net!==g)return;if(ready&&gameState.turnCount)return;ready=true;send(null)},onMove:m=>{if(net===g)remote(m)},onBell:()=>{if(net===g)ringTheirs()}});
+    // "ready" also comes from a guest who is back after a reload, so the host always answers with the whole table
+    const g=net;DaniszOnline.joinGameChannel(net.lobbyId,{onReady:()=>{if(heard(g))send(null)},onMove:m=>{if(heard(g))remote(m)},onBell:()=>{if(heard(g))ringTheirs()},onAlive:()=>{if(heard(g))g.heard=true},onForfeit:p=>left(g,p)}).then(()=>{if(net===g&&g.back)send(null)});
   }else if(role==='guest'){
-    busy=false;const g=net;await DaniszOnline.joinGameChannel(net.lobbyId,{onState:p=>{if(net===g)apply(p)},onBell:()=>{if(net===g)ringTheirs()}});
+    busy=false;const g=net;await DaniszOnline.joinGameChannel(net.lobbyId,{onState:p=>{if(heard(g))apply(p)},onBell:()=>{if(heard(g))ringTheirs()},onAlive:()=>{if(heard(g))g.heard=true},onForfeit:p=>left(g,p)});
     while(net===g&&!g.started){DaniszOnline.announceReady();await new Promise(r=>setTimeout(r,1000))}
     return;
   }
   return deal(id);
 }
+const left=(g,p)=>{if(net===g&&p&&p.mid===gameState.mid)claim()};
+// The button that leaves the match. In ranked it is a loss at once, and the other player hears it.
+function quit(){
+  if(!playing||learn||!role||!net||!net.ranked||gameState.winner||!gameState.mid)return;
+  DaniszOnline.sendForfeit&&DaniszOnline.sendForfeit(gameState.mid);
+  const r={lobbyId:net.lobbyId,mid:gameState.mid,role,ranked:true,won:false,tours:gameState.turnCount,forfeit:true};Resume.saveOnline(r);Resume.finish(r);
+}
+// The browser asks before an online match is closed by accident.
+addEventListener('beforeunload',e=>{if(playing&&role&&net&&gameState.mid&&!gameState.winner){e.preventDefault();e.returnValue=''}});
 // The cards behind the menus: a deck, and a ring of cards that now and then turn over.
 const ringed=()=>P?8:12,ring=(i,up)=>{const n=ringed()/2,far=i<n,step=P?76:84,x=((far?i:ringed()-1-i)-(n-1)/2)*step,w=(n-1)/2*step,d=far?-1:1,b=(x/w)**2,bend=P?10:24;
   return lie(x,6,d*(144-bend*b),-d*(2*bend*x/w/w)+(rnd(i,9)-.5)*.06,up,true,P?.78:.8)};
@@ -818,7 +855,7 @@ function decorate(){const L=(piled||=[...cards.values()].reverse()).filter(u=>ca
 let flipAt=3000;
 async function leave(){
   if(role&&window.DaniszOnline)DaniszOnline.leaveGameChannel();
-  const id=++run;clock=null;playing=showing=false;learn=0;role=null;net=null;queue=[];busy=false;drag=null;selected=[];hud.hidden=true;gloom(0);hush=hushAt=0;warNow=0;$('end').hidden=true;$('toast').hidden=true;nearTo=0;if(still)near=0;el.tabIndex=-1;el.style.cursor='';
+  Resume.drop();const id=++run;clock=null;playing=showing=false;learn=0;role=null;net=null;queue=[];busy=false;drag=null;selected=[];hud.hidden=true;gloom(0);hush=hushAt=0;warNow=0;$('end').hidden=true;$('toast').hidden=true;nearTo=0;if(still)near=0;el.tabIndex=-1;el.style.cursor='';
   await loadDeck(null);if(id!==run)return;const fresh=!cards.size;if(fresh){fill(shuffle(buildDeck()));piled=null}for(const u of cards.values())u.front.material=lit;
   if(!fresh){const L=await gather(id);if(!L)return;piled=L.reverse()}decorate();
 }
@@ -868,7 +905,7 @@ async function demo(rank,war=0,who='player'){
   if(rank==='10'){await wait(120);sfxShuffle(3);await slice(3*PITCH,war);warNow=0;if(id!==run)return;v.discardOut=v.pile;v.pile=[];v.cutBatches=[{angle:80,count:3}];await show(v,{arc:90,gap:28})}
 }
 function setStill(v){still=v;document.body.classList.toggle('still',v);try{localStorage.setItem('danisz_voxel_still',v?'1':'0')}catch(e){}logoAt=now-9000;look();dirty=true}
-const api={enter,leave,get still(){return still},setStill,showToast,refresh(){if(playing){if(cards.size)show(snap());ui()}},resize:size,logo(){const had=logoBox;placeLogo();if(!had)logoAt=now},noLogo(){logoBox=null;dirty=true},
+const api={enter,leave,quit,get quitText(){return learn||gameState&&gameState.winner?'confirmQuitGame':!role?'quitAi':net&&net.ranked?'quitRanked':'quitOnline'},get still(){return still},setStill,showToast,refresh(){if(playing){if(cards.size)show(snap());ui()}},resize:size,logo(){const had=logoBox;placeLogo();if(!had)logoAt=now},noLogo(){logoBox=null;dirty=true},
   get busy(){return busy},get war(){return warNow},get sharp(){return sharp},get playing(){return playing},get role(){return role},get hand(){return hand},get net(){return net},cards,pick,play,take,restart,resolve,setPlace,get time(){return now},get place(){return placeName},get clock(){return clock},demo,gloom,photo,sample};
 return api;
 })();

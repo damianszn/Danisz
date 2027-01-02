@@ -14,7 +14,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>const Phaser={Display:{Color:{HexStringToColor(h){const n=parseInt(h.slice(1),16);return{red:n>>16,green:n>>8&255,blue:n&255,color:n}}}}};</script>
 <script src="js/account.js?v=0393ef93"></script>
-<script src="js/online.js?v=2473e256"></script>
+<script src="js/online.js?v=c9440f5c"></script>
 <style>
   html,body{margin:0;padding:0;background:#2e4928;overflow:hidden;font-family:'VT323',monospace;}
   #game-container{width:100vw;height:100vh;}
@@ -980,6 +980,16 @@ const I18N = {
     privacyLangNote: "Cette page est disponible en français uniquement pour le moment.",
     quitGameBtn: "Quitter la partie",
     confirmQuitGame: "Quitter la partie en cours ?",
+    quitAi: "La partie reste en cours : tu devras la finir avant d'en lancer une autre. Quitter ?",
+    quitRanked: "Quitter une partie classée compte comme une défaite. Quitter ?",
+    quitOnline: "Tu as une minute pour revenir, sinon la partie est perdue. Quitter ?",
+    resumeSub: "Partie en cours",
+    resumeWait: "Un instant...",
+    foeQuiet: "L'adversaire ne répond plus...",
+    foeLeft: "L'adversaire est parti",
+    leftLost: "Tu as quitté la partie : défaite.",
+    leftWon: "L'adversaire est parti avant toi : victoire !",
+    otherTab: "Ta partie est ouverte dans un autre onglet.",
     tutorialBubble2: "Remet tout à zéro : la carte suivante est libre.",
     tutorialBubble3: "Copie la carte du dessous.",
     tutorialBubble10: "Coupe la pile, et tu rejoues.",
@@ -1197,6 +1207,16 @@ const I18N = {
     privacyLangNote: "Deze pagina is momenteel enkel in het Frans beschikbaar.",
     quitGameBtn: "Spel verlaten",
     confirmQuitGame: "Huidige partij verlaten?",
+    quitAi: "De partij blijft lopen: je moet ze uitspelen voor je een nieuwe begint. Verlaten?",
+    quitRanked: "Een ranked partij verlaten telt als verlies. Verlaten?",
+    quitOnline: "Je hebt een minuut om terug te komen, anders verlies je. Verlaten?",
+    resumeSub: "Partij bezig",
+    resumeWait: "Even geduld...",
+    foeQuiet: "De tegenstander reageert niet...",
+    foeLeft: "De tegenstander is weg",
+    leftLost: "Je hebt de partij verlaten: verlies.",
+    leftWon: "De tegenstander ging eerst weg: gewonnen!",
+    otherTab: "Je partij staat open in een ander tabblad.",
     tutorialBubble2: "Zet alles op nul: de volgende kaart is vrij.",
     tutorialBubble3: "Kopieert de kaart eronder.",
     tutorialBubble10: "Snijdt de stapel, en jij speelt opnieuw.",
@@ -1414,6 +1434,16 @@ const I18N = {
     privacyLangNote: "Ta strona jest obecnie dostępna tylko w języku francuskim.",
     quitGameBtn: "Opuść grę",
     confirmQuitGame: "Opuścić bieżącą grę?",
+    quitAi: "Gra pozostaje w toku: musisz ją dokończyć, zanim zaczniesz nową. Wyjść?",
+    quitRanked: "Wyjście z gry rankingowej liczy się jako porażka. Wyjść?",
+    quitOnline: "Masz minutę na powrót, inaczej przegrasz. Wyjść?",
+    resumeSub: "Gra w toku",
+    resumeWait: "Chwileczkę...",
+    foeQuiet: "Przeciwnik nie odpowiada...",
+    foeLeft: "Przeciwnik odszedł",
+    leftLost: "Gra opuszczona: porażka.",
+    leftWon: "Przeciwnik odszedł pierwszy: wygrana!",
+    otherTab: "Twoja gra jest otwarta w innej karcie.",
     tutorialBubble2: "Zeruje wszystko: następna karta jest dowolna.",
     tutorialBubble3: "Kopiuje kartę pod spodem.",
     tutorialBubble10: "Przecina stos i grasz dalej.",
@@ -1631,6 +1661,16 @@ const I18N = {
     privacyLangNote: "This page is currently only available in French.",
     quitGameBtn: "Quit game",
     confirmQuitGame: "Quit the current game?",
+    quitAi: "The game stays open: you will have to finish it before starting another. Quit?",
+    quitRanked: "Quitting a ranked match counts as a loss. Quit?",
+    quitOnline: "You have one minute to come back, or the match is lost. Quit?",
+    resumeSub: "Game in progress",
+    resumeWait: "One moment...",
+    foeQuiet: "Your opponent is not responding...",
+    foeLeft: "Your opponent left",
+    leftLost: "You left the match: defeat.",
+    leftWon: "Your opponent left first: victory!",
+    otherTab: "Your game is open in another tab.",
     tutorialBubble2: "Resets everything: any card can follow.",
     tutorialBubble3: "Copies the card below.",
     tutorialBubble10: "Cuts the pile, and you play again.",
@@ -1718,6 +1758,10 @@ function newPlayerState(){
   return { hand:[], faceUp:[], faceDown:[], zone:'hand' };
 }
 
+function matchId(){
+  if(window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, ()=>Math.floor(Math.random()*16).toString(16));
+}
 function createGame(){
   const deck = shuffle(buildDeck());
   const state = {
@@ -1737,6 +1781,7 @@ function createGame(){
     bonusTurns: 0,
     winner: null,
     resultSubmitted: false,
+    mid: matchId(), // identifiant de la partie, pour ne la compter qu'une fois
     turnCount: 0,
     log: []
   };
@@ -2614,26 +2659,14 @@ function maybeReportMatchResult(scene, onlineRole, onlineLobbyId, onlineRanked){
     scene.showToast(t('toastDansEarned', {n}), {borderColor:0x5fdc7a, textColor:'#c9ffcf', duration:2600});
   }
   if(onlineRole){
-    // Elo 1v1 en ligne : seul l'HOTE rapporte le resultat (jamais l'invite,
-    // qui compterait le meme match une deuxieme fois -- voir
-    // report_online_match() dans schema_online.sql pour le detail du
-    // modele de confiance). "player" est TOUJOURS "moi-meme" ici, cote
-    // hote comme cote invite (voir swapStatePerspective) -- pas besoin de
-    // distinguer les deux cotes pour savoir qui a gagne.
-    // onlineRanked=false ("1v1 en ligne" casual) : on rapporte quand meme
-    // (contre qui, gagne/perdu, en combien de tours -- pour l'onglet
-    // "Historique"), mais report_online_match() cote serveur laisse l'Elo
-    // totalement intact dans ce cas (delta force a 0, voir schema_online.sql
-    // PHASE 6) -- seul l'Elo restait exclu du casual, pas le suivi.
-    if(onlineRole==='host' && window.DaniszOnline){
-      window.DaniszOnline.reportMatchResult(onlineLobbyId, gameState.winner==='player', gameState.turnCount)
-        .then(res=>{
-          if(res.ok && window.DaniszAccount) window.DaniszAccount.refreshProfile();
-        })
-        .catch(e=>console.warn('[Danisz] online match report failed', e));
-    }
+    // Les deux joueurs rapportent le resultat ; le serveur ne compte chaque
+    // partie (gameState.mid) qu'une fois. Casual : historique et dans
+    // seulement, l'Elo ne bouge pas. Voir voxel/resume.js et PHASE 9 de
+    // schema_online.sql.
+    if(window.DaniszOnline) Resume.finish({lobbyId:onlineLobbyId, mid:gameState.mid, role:onlineRole, won, tours:gameState.turnCount});
     return;
   }
+  Resume.clearAi();
   // Distinct de record_ai_match (mode offline vs IA) : `difficulty` n'a pas
   // de sens pour une partie en ligne, l'appeler ici pollueurait le
   // classement solo avec un faux match IA.
@@ -2748,8 +2781,9 @@ function sfxDefeat(){
 <script src="voxel/wares.js?v=baa65f5d"></script>
 <script src="voxel/music.js?v=ae6499d2"></script>
 <script src="voxel/places.js?v=2faf8796"></script>
-<script src="voxel/table.js?v=e4a9e07f"></script>
-<script src="voxel/scenes.js?v=dc9daa1e"></script>
+<script src="voxel/resume.js?v=c4d0b7e0"></script>
+<script src="voxel/table.js?v=e73edbae"></script>
+<script src="voxel/scenes.js?v=29064fdf"></script>
 <script>
 let __resizeSettleTimer = null;
 function __forceGameResize(){
@@ -2856,7 +2890,8 @@ window.__updateLangPopup(lang);
   };
 
   quitBtn.addEventListener('click', ()=>{
-    if(!window.confirm(t('confirmQuitGame'))) return;
+    if(!window.confirm(t(Table.quitText))) return;
+    Table.quit();
     popup.classList.remove('open');
     // Quitte proprement une partie en ligne aussi : MainScene nettoie son
     // canal Realtime sur son propre evenement 'shutdown', declenche par ce

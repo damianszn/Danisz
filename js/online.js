@@ -129,6 +129,32 @@
   //      si jamais Realtime rate quand meme la notification (coupure reseau,
   //      onglet mis en arriere-plan sur mobile...), on la detecte quand meme
   //      au prochain sondage plutot que de rester bloque indefiniment.
+  // Fin d'une partie, comptee UNE seule fois par identifiant de partie : les
+  // deux joueurs peuvent l'appeler, le premier appel compte et le second
+  // recoit le meme resultat. forfeit = quelqu'un est parti avant la fin.
+  // { error:'missing' } tant que le SQL (PHASE 9) n'est pas installe.
+  async function finishMatch(lobbyId, matchId, iWon, tours, forfeit){
+    const sb = await getClient();
+    const { data, error } = await sb.rpc('finish_online_match', {
+      p_lobby_id: lobbyId, p_match_id: matchId, p_i_won: !!iWon, p_tours: tours || 0, p_forfeit: !!forfeit
+    });
+    if(error){
+      if(error.code === 'PGRST202' || error.code === '42883') return { error: 'missing' };
+      console.warn('[DaniszOnline] finish_online_match failed', error);
+      return { error: 'unknown' };
+    }
+    const row = data[0];
+    return { ok: true, iWon: row.i_won, eloDelta: row.i_won ? row.elo_delta : -row.elo_delta };
+  }
+
+  // Une partie deja terminee ? { iWon } ou null (RLS : seulement les siennes).
+  async function matchResult(matchId){
+    const sb = await getClient();
+    const { data: { user } } = await sb.auth.getUser();
+    const { data, error } = await sb.from('online_matches').select('winner').eq('match_id', matchId).maybeSingle();
+    return error || !data || !user ? null : { iWon: data.winner === user.id };
+  }
+
   async function watchLobby(lobbyId, cb){
     const sb = await getClient();
     await stopWatching();
@@ -245,6 +271,8 @@
     gameChannel = sb.channel('game-' + lobbyId, { config: { broadcast: { self: false } } })
       .on('broadcast', { event: 'move' }, ({ payload }) => { if(handlers.onMove) handlers.onMove(payload); })
       .on('broadcast', { event: 'state' }, ({ payload }) => { if(handlers.onState) handlers.onState(payload); })
+      .on('broadcast', { event: 'alive' }, () => { if(handlers.onAlive) handlers.onAlive(); })
+      .on('broadcast', { event: 'forfeit' }, ({ payload }) => { if(handlers.onForfeit) handlers.onForfeit(payload); })
       .on('broadcast', { event: 'bell' }, () => { if(handlers.onBell) handlers.onBell(); })
       .on('broadcast', { event: 'ready' }, () => { if(handlers.onReady) handlers.onReady(); });
     await new Promise(resolve=>{ gameChannel.subscribe(status=>{ if(status==='SUBSCRIBED') resolve(); }); });
@@ -268,6 +296,15 @@
   }
 
   // Juste pour s'amuser : la sonnette sur la table, sans effet sur la partie.
+  // Signe de vie regulier : sans lui, l'autre joueur est considere comme parti.
+  function sendAlive(){
+    if(gameChannel) gameChannel.send({ type:'broadcast', event:'alive', payload:{} });
+  }
+
+  function sendForfeit(matchId){
+    return gameChannel ? gameChannel.send({ type:'broadcast', event:'forfeit', payload:{ mid: matchId } }) : null;
+  }
+
   function sendBell(){
     if(gameChannel) gameChannel.send({ type:'broadcast', event:'bell', payload:{} });
   }
@@ -281,8 +318,8 @@
   }
 
   window.DaniszOnline = {
-    joinRandomQueue, leaveQueue, createInviteLobby, joinInviteLobby, watchLobby, stopWatching, getOpponentInfo, reportMatchResult,
+    joinRandomQueue, leaveQueue, createInviteLobby, joinInviteLobby, watchLobby, stopWatching, getOpponentInfo, reportMatchResult, finishMatch, matchResult,
     joinPresence, leavePresence, getQueueCount,
-    joinGameChannel, announceReady, sendMove, sendState, sendBell, leaveGameChannel
+    joinGameChannel, announceReady, sendMove, sendState, sendBell, sendAlive, sendForfeit, leaveGameChannel
   };
 })();
