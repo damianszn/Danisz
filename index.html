@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="voxel/card-192.png?v=9cd007c1">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>const Phaser={Display:{Color:{HexStringToColor(h){const n=parseInt(h.slice(1),16);return{red:n>>16,green:n>>8&255,blue:n&255,color:n}}}}};</script>
-<script src="js/account.js?v=0393ef93"></script>
+<script src="js/account.js?v=c4b95118"></script>
 <script src="js/online.js?v=c9440f5c"></script>
 <style>
   html,body{margin:0;padding:0;background:#2e4928;overflow:hidden;font-family:'VT323',monospace;}
@@ -980,9 +980,11 @@ const I18N = {
     privacyLangNote: "Cette page est disponible en français uniquement pour le moment.",
     quitGameBtn: "Quitter la partie",
     confirmQuitGame: "Quitter la partie en cours ?",
-    quitAi: "La partie reste en cours : tu devras la finir avant d'en lancer une autre. Quitter ?",
-    quitRanked: "Quitter une partie classée compte comme une défaite. Quitter ?",
-    quitOnline: "Tu as une minute pour revenir, sinon la partie est perdue. Quitter ?",
+    giveUpBtn: "Abandonner",
+    giveUpAi: "Abandonner ce 1v1 offline ?\n\nC'est une défaite dans ton profil, et tu ne gagnes aucun dan.",
+    giveUpGuest: "Abandonner ce 1v1 offline ?\n\nLa partie est perdue et s'arrête là.",
+    giveUpRanked: "Abandonner ce 1v1 classé ?\n\nC'est une défaite : tu perds environ {n} Elo, tu ne gagnes aucun dan, et ton adversaire gagne la partie.",
+    giveUpOnline: "Abandonner ce 1v1 online ?\n\nC'est une défaite dans ton historique, tu ne gagnes aucun dan, et ton adversaire gagne la partie. Ton Elo ne change pas.",
     resumeSub: "Partie en cours",
     resumeWait: "Un instant...",
     foeQuiet: "L'adversaire ne répond plus...",
@@ -1207,9 +1209,11 @@ const I18N = {
     privacyLangNote: "Deze pagina is momenteel enkel in het Frans beschikbaar.",
     quitGameBtn: "Spel verlaten",
     confirmQuitGame: "Huidige partij verlaten?",
-    quitAi: "De partij blijft lopen: je moet ze uitspelen voor je een nieuwe begint. Verlaten?",
-    quitRanked: "Een ranked partij verlaten telt als verlies. Verlaten?",
-    quitOnline: "Je hebt een minuut om terug te komen, anders verlies je. Verlaten?",
+    giveUpBtn: "Opgeven",
+    giveUpAi: "Deze 1v1 offline opgeven?\n\nHet telt als verlies in je profiel en je verdient geen dans.",
+    giveUpGuest: "Deze 1v1 offline opgeven?\n\nJe verliest de partij en ze stopt hier.",
+    giveUpRanked: "Deze 1v1 ranked opgeven?\n\nHet telt als verlies: je verliest ongeveer {n} Elo, je verdient geen dans en je tegenstander wint.",
+    giveUpOnline: "Deze 1v1 online opgeven?\n\nHet telt als verlies in je geschiedenis, je verdient geen dans en je tegenstander wint. Je Elo verandert niet.",
     resumeSub: "Partij bezig",
     resumeWait: "Even geduld...",
     foeQuiet: "De tegenstander reageert niet...",
@@ -1434,9 +1438,11 @@ const I18N = {
     privacyLangNote: "Ta strona jest obecnie dostępna tylko w języku francuskim.",
     quitGameBtn: "Opuść grę",
     confirmQuitGame: "Opuścić bieżącą grę?",
-    quitAi: "Gra pozostaje w toku: musisz ją dokończyć, zanim zaczniesz nową. Wyjść?",
-    quitRanked: "Wyjście z gry rankingowej liczy się jako porażka. Wyjść?",
-    quitOnline: "Masz minutę na powrót, inaczej przegrasz. Wyjść?",
+    giveUpBtn: "Poddaj się",
+    giveUpAi: "Poddać tę grę 1v1 offline?\n\nTo porażka w twoim profilu i nie dostajesz żadnych dan.",
+    giveUpGuest: "Poddać tę grę 1v1 offline?\n\nPrzegrywasz i gra się kończy.",
+    giveUpRanked: "Poddać tę grę rankingową 1v1?\n\nTo porażka: tracisz około {n} Elo, nie dostajesz żadnych dan, a przeciwnik wygrywa.",
+    giveUpOnline: "Poddać tę grę 1v1 online?\n\nTo porażka w twojej historii, nie dostajesz żadnych dan, a przeciwnik wygrywa. Twoje Elo się nie zmienia.",
     resumeSub: "Gra w toku",
     resumeWait: "Chwileczkę...",
     foeQuiet: "Przeciwnik nie odpowiada...",
@@ -1661,9 +1667,11 @@ const I18N = {
     privacyLangNote: "This page is currently only available in French.",
     quitGameBtn: "Quit game",
     confirmQuitGame: "Quit the current game?",
-    quitAi: "The game stays open: you will have to finish it before starting another. Quit?",
-    quitRanked: "Quitting a ranked match counts as a loss. Quit?",
-    quitOnline: "You have one minute to come back, or the match is lost. Quit?",
+    giveUpBtn: "Give up",
+    giveUpAi: "Give up this 1v1 offline game?\n\nIt is a loss on your profile, and you earn no dans.",
+    giveUpGuest: "Give up this 1v1 offline game?\n\nYou lose and the game ends here.",
+    giveUpRanked: "Give up this ranked 1v1?\n\nIt is a loss: you lose about {n} Elo, you earn no dans, and your opponent wins.",
+    giveUpOnline: "Give up this 1v1 online match?\n\nIt is a loss in your history, you earn no dans, and your opponent wins. Your Elo does not change.",
     resumeSub: "Game in progress",
     resumeWait: "One moment...",
     foeQuiet: "Your opponent is not responding...",
@@ -2782,7 +2790,7 @@ function sfxDefeat(){
 <script src="voxel/music.js?v=ae6499d2"></script>
 <script src="voxel/places.js?v=2faf8796"></script>
 <script src="voxel/resume.js?v=c4d0b7e0"></script>
-<script src="voxel/table.js?v=e73edbae"></script>
+<script src="voxel/table.js?v=f832b339"></script>
 <script src="voxel/scenes.js?v=29064fdf"></script>
 <script>
 let __resizeSettleTimer = null;
@@ -2867,7 +2875,7 @@ window.__updateLangPopup(lang);
     icon.textContent = sfxMuted ? '🔇' : '🔊';
     label.textContent = t('sfxToggleLabel');
     title.textContent = t('settingsTitle');
-    quitLabel.textContent = t('quitGameBtn');
+    quitLabel.textContent = t(typeof Table !== 'undefined' && Table.canGiveUp ? 'giveUpBtn' : 'quitGameBtn');
   }
 
   btn.addEventListener('click', ()=>{
@@ -2876,7 +2884,7 @@ window.__updateLangPopup(lang);
     refresh();
   });
 
-  // "Quitter la partie" : seulement visible pendant une VRAIE partie (scene
+  // "Abandonner" (ou "Quitter la partie" au tutoriel et apres la fin) : seulement visible pendant une VRAIE partie (scene
   // 'main'), pas depuis le menu/l'ecran de difficulte/le lobby en ligne.
   // Recalcule a CHAQUE ouverture du popup (appele par settingsBtn, voir plus
   // haut dans le fichier) plutot que suivi en continu via
@@ -2890,7 +2898,7 @@ window.__updateLangPopup(lang);
   };
 
   quitBtn.addEventListener('click', ()=>{
-    if(!window.confirm(t(Table.quitText))) return;
+    if(!window.confirm(Table.quitText)) return;
     Table.quit();
     popup.classList.remove('open');
     // Quitte proprement une partie en ligne aussi : MainScene nettoie son

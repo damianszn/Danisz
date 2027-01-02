@@ -173,6 +173,18 @@
     notify();
   }
 
+  // Abandon d'une partie offline : une defaite, sans dan (record_ai_forfeit dans
+  // supabase/schema.sql). Tant que ce code n'est pas en base, la defaite est
+  // enregistree comme une defaite normale.
+  async function reportAiForfeit(mode, turns){
+    if(!supabase || !state.session || !state.profile) return;
+    const { error } = await supabase.rpc('record_ai_forfeit', { p_mode: mode, p_turns: turns });
+    if(error && error.code === 'PGRST202') return reportAiMatch(mode, false, turns);
+    if(error){ console.warn('[DaniszAccount] report forfeit failed', error); return; }
+    state.profile.parties_jouees += 1;
+    notify();
+  }
+
   // Recharge le profil (elo notamment) depuis le serveur -- utilise apres
   // report_online_match() pour que l'elo affiche reflete immediatement le
   // changement, sans attendre le prochain evenement onAuthStateChange.
@@ -479,6 +491,6 @@
   // mais etat memoire separe).
   async function getClient(){ await init(); return supabase; }
 
-  window.DaniszAccount = { signUp, signIn, signOut, deleteAccount, setPseudo, reportAiMatch, refreshProfile, purchaseBanner, equipBanner, purchaseCardDeck, equipCardDeck, purchaseBackground, equipBackground, fetchMyTopScores, fetchRankedLeaderboard, fetchRankedTurns, fetchLowScore, fetchModeLeaderboard, fetchMyOnlineHistory, fetchMyMedals, hasAccount, getState, onChange, getClient };
+  window.DaniszAccount = { signUp, signIn, signOut, deleteAccount, setPseudo, reportAiMatch, reportAiForfeit, refreshProfile, purchaseBanner, equipBanner, purchaseCardDeck, equipCardDeck, purchaseBackground, equipBackground, fetchMyTopScores, fetchRankedLeaderboard, fetchRankedTurns, fetchLowScore, fetchModeLeaderboard, fetchMyOnlineHistory, fetchMyMedals, hasAccount, getState, onChange, getClient };
   init().catch(e=>console.error('[DaniszAccount] init failed', e));
 })();
