@@ -176,7 +176,10 @@ function mastiff(floor){
   g.add(solid([[0,72,0,170,62,78,F],[-52,64,0,76,80,92,F],[-92,70,0,10,50,40,W],[0,134,0,150,5,50,D],[72,76,0,36,56,70,F],[-72,138,0,46,18,66,F],[-84,112,0,16,34,88,'#22202a'],[-84,112,45,10,10,3,'#c9ccd6']]));
   const head=new THREE.Group();head.add(solid([[0,-20,0,74,64,84,F],[-46,-22,0,36,42,62,M],[-62,-8,0,8,16,26,'#17100f'],[-50,-34,-24,30,18,16,M],[-50,-34,24,30,18,16,M],[-8,44,0,50,5,56,D],[-26,42,-12,22,5,5,M],[-26,42,12,22,5,5,M],[-34,38,0,6,7,44,D],[6,10,-47,30,36,10,M],[6,10,47,30,36,10,M],[-38,20,-27,3,8,10,'#17100f'],[-38,20,27,3,8,10,'#17100f'],[-39.5,23,-25,2,4,4,'#d9a23c'],[-39.5,23,25,2,4,4,'#d9a23c']]));head.position.set(-118,136,0);
   const tail=solid([[34,-6,0,70,13,13,F],[72,-8,0,22,10,10,D]]);tail.position.set(84,122,0);g.add(head,tail);g.position.y=floor;
-  g.step=(t,on)=>{legs.forEach((m,i)=>m.rotation.z=on?Math.sin(t*5.2+(i===0||i===3?0:Math.PI))*.42:0);head.position.y=136+(on?Math.sin(t*10.4)*3:Math.sin(t*7)*1.5);head.rotation.z=on?.06*Math.sin(t*5.2):0;tail.rotation.y=Math.sin(t*6)*.35;tail.rotation.z=-.5};g.head=head;return g;
+  g.step=(t,on)=>{legs.forEach((m,i)=>m.rotation.z=on?Math.sin(t*5.2+(i===0||i===3?0:Math.PI))*.42:0);head.position.y=136+(on?Math.sin(t*10.4)*3:Math.sin(t*7)*1.5);head.rotation.z=on?.06*Math.sin(t*5.2):0;tail.rotation.y=Math.sin(t*6)*.35;tail.rotation.z=-.5};g.head=head;g.rotation.order='YXZ';g.scale.setScalar(1.25);
+  // stands up against a table: 0 on four legs, 1 with the front paws on the edge. The hind feet stay at (x, z), and it faces +z.
+  g.rear=(q,x,z)=>{const a=.87*q,e=1.25*(66*Math.cos(a));g.rotation.z=-a;g.position.set(x,floor+1.25*66*Math.sin(a)+q*26,z+e);[0,1].forEach(i=>{legs[i].rotation.z=-1.38*q;legs[i].position.z=(i?1:-1)*(28+24*q)});legs[2].rotation.z=legs[3].rotation.z=a*.8;head.rotation.z=a-.5*q;head.position.x=-118+22*q};
+  return g;
 }
 function bench({P,HX}){
   const g=new THREE.Group(),E=P?HX+56:HX+190,M=HX+62,FL=-310,B=P?-336:-266,F=P?420:318,W=P?E+60:E+330,D=F-B,slat=D/5/4;
@@ -206,7 +209,7 @@ function bench({P,HX}){
     R=sitter(1,E,30,{coat:'#1d1f27',skin:'#8a5a3e',hair:'#17110f',cuff:'#14151b',legs:'#1d1f27',shoes:'#b9bcc6',stripes:'#e6e6ea',wide:216,astride:F-30});g.add(L.g,R.g);
     mine=phone(52,100);mine.rotation.order='YXZ';cig=smoke(R.a);crisp=solid([[0,0,0,16,3,13,'#e5b04a'],[0,3,0,9,1,7,'#f3cd78']]);g.add(crisp);
     // a small speaker, a lighter, keys
-    bt=[M+20,-226];s.push([bt[0]+8,T+.1,bt[1]-6,104,.5,46,dark],[bt[0],T,bt[1],98,40,40,'#23262f'],[bt[0],T+40,bt[1],84,4,28,'#2f333e'],[bt[0]-51,T+5,bt[1],5,30,30,'#3b404d'],[bt[0]+51,T+5,bt[1],5,30,30,'#3b404d'],[bt[0]-14,T+44,bt[1],7,1,2,'#c9ccd6'],[bt[0]+14,T+44,bt[1],7,1,2,'#c9ccd6'],[bt[0]+14,T+44,bt[1],2,1.2,7,'#c9ccd6']);
+    bt=[M-5,-226];s.push([bt[0]+8,T+.1,bt[1]-6,104,.5,46,dark],[bt[0],T,bt[1],98,40,40,'#23262f'],[bt[0],T+40,bt[1],84,4,28,'#2f333e'],[bt[0]-51,T+5,bt[1],5,30,30,'#3b404d'],[bt[0]+51,T+5,bt[1],5,30,30,'#3b404d'],[bt[0]-14,T+44,bt[1],7,1,2,'#c9ccd6'],[bt[0]+14,T+44,bt[1],7,1,2,'#c9ccd6'],[bt[0]+14,T+44,bt[1],2,1.2,7,'#c9ccd6']);
     s.push([-M+2,T,-92,12,8,30,'#d9a23c'],[-M+2,T,-110,12,8,7,'#b9bcc6'],...disc(-M-34,T,-226,13,2.5,'#c3c8d1',{inner:9,u:3}),[-M-22,T,-212,8,2.5,26,'#d8b14a'],[-M-42,T,-208,8,2.5,26,'#b9bcc6']);
   }
   const bird=new THREE.Group(),trunk=solid([[0,8,0,42,24,24,'#565b68'],[-8,10,0,26,20,25,'#4a5a5c'],[28,16,0,24,7,14,'#3a3d48'],[4,20,-13,28,11,2,'#6d7280'],[4,20,13,28,11,2,'#6d7280'],[10,20,-14.2,5,11,.8,'#2b2d36'],[10,20,14.2,5,11,.8,'#2b2d36'],[-4,0,-5,3,8,3,'#8a4a42'],[-4,0,5,3,8,3,'#8a4a42'],[-7,0,-5,9,1.5,5,'#8a4a42'],[-7,0,5,9,1.5,5,'#8a4a42']]),beak=new THREE.Group(),wings=new THREE.Group();
@@ -216,15 +219,17 @@ function bench({P,HX}){
   return{g,back:'#2c3520',foe:{sleeve:'#2f4a3c',skin:'#c08a67',cuff:'#263c31'},life(t,put,haze,lamp01,hit){
     sun.forEach((m,i)=>{m.material.opacity=lamp01*(.7+.3*Math.sin(t*.5+i*1.7));m.position.x=(rnd(i,20)*2-1)*E+Math.sin(t*.35+i)*22});
     for(const b of back)b.step(t,false);
-    // the dog strolls by on its own, stops and looks at the table
-    const far=E+620,stop=P?0:232,c0=t%44-5,dir=Math.floor(t/44)%2?-1:1,go1=(far+dir*stop)/95,hold=c0>go1&&c0<go1+5;dog.visible=c0>0&&c0<go1+5+(far-dir*stop)/95;
-    dog.position.set(c0<go1?dir*(-far+c0*95):hold?stop:stop+dir*(c0-go1-5)*95,FL,P?-500:-462);dog.rotation.y=dir>0?Math.PI:0;if(dog.visible)dog.step(t,!hold);
-    if(dog.visible){const d=Math.cos(dog.rotation.y),x=dog.position.x;const near=hold?smooth(Math.min(c0-go1,go1+5-c0)/.6)*1.5:0;dog.head.rotation.y=d*near*.75;
-  }
-    pass(run,t*1+20,61,9,6,E+560,-690);if(run.visible)run.step(t*1.9,true);
+    // the dog strolls by on its own, well behind the other player. It stops beside them to look, or every other time puts its paws on the table
+    const far=E+620,stop=P?0:482,c0=t%40-5,tour=Math.floor(t/40),dir=tour%2?-1:1,paws=!P&&tour%2===0,stay=P?0:paws?3.1:4,go1=(far+dir*stop)/95,c1=c0-go1,hold=c1>0&&c1<stay,way=c=>c<go1?dir*(-far+c*95):c<go1+stay?stop:stop+dir*(c-go1-stay)*95;
+    const lane=x=>P?-560:-430-135*(1-smooth((Math.abs(x)-335)/130));dog.visible=c0>0&&c0<go1+stay+(far-dir*stop)/95;
+    if(dog.visible){const x=way(c0),z=lane(x);let y=Math.atan2(lane(x+dir)-z,-dir);if(y<-Math.PI/2)y+=Math.PI*2;dog.rear(0,x,0);dog.step(t,!hold);dog.head.rotation.y=0;
+      const turn=paws&&hold?smooth(c1/.55)*(1-smooth((c1-2.55)/.55)):0,up=paws&&hold?smooth((c1-.5)/.45)*(1-smooth((c1-2.1)/.45)):0;dog.rotation.y=y+(Math.PI/2-y)*turn;
+      if(up>0)dog.rear(up,x,-560+232*up*up);else dog.position.set(x,FL,z+(-478-z)*turn);
+      if(up>.9)dog.head.rotation.y=Math.sin((c1-1)*5)*.3;else if(hold&&!paws)dog.head.rotation.y=dir*smooth(Math.min(c1,stay-c1)/.6)*1.1}
+    pass(run,t*1+20,61,9,6,E+560,-745);if(run.visible)run.step(t*1.9,true);
     casts.forEach((b,i)=>{cast[i].visible=b.visible;cast[i].material.opacity=.45*lamp01;cast[i].position.set(b.position.x+(b===dog?70:165),FL+1.5+i*.3,b.position.z-(b===dog?34:52))});
     const c=t%38,away=smooth((c-29)/1.6)*(1-smooth((c-35)/1.8)),n=Math.floor(c/1.7),q=(c/1.7)%1,at=i=>[home[0]+(rnd(i,31)-.5)*56,home[1]+(rnd(i,32)-.5)*(P?16:44)],A=at(n),B=at(n+1),e=smooth(q/.3),walkB=away>0?0:Math.sin(Math.PI*clamp(q/.3)*3);
-    const x=A[0]+(B[0]-A[0])*e,z=A[1]+(B[1]-A[1])*e;bird.position.set(x+away*330,T+away*260,z-away*260);bird.visible=away<.98;bird.rotation.y=away>0?Math.PI*.85:Math.atan2(B[1]-A[1],-(B[0]-A[0]));
+    const x=A[0]+(B[0]-A[0])*e,z=A[1]+(B[1]-A[1])*e;bird.position.set(x-away*(P?-330:330),T+away*260,z-away*260);bird.visible=away<.98;bird.rotation.y=away>0?(P?Math.PI*.85:-.67)+(c>34?Math.PI:0):Math.atan2(B[1]-A[1],-(B[0]-A[0]));
     const fly=away>0&&away<1;wings.visible=fly;if(fly){const a=Math.sin(t*30)*.9;wl.rotation.x=a;wr.rotation.x=-a}
     const peck=away===0&&q>.45&&q<.9&&n%3!==0?Math.abs(Math.sin((q-.45)*Math.PI*4.4)):0;beak.position.set(-20-peck*6-Math.abs(walkB)*5,28-peck*20,0);beak.rotation.z=peck*.9;blob.position.set(x+7,T+.2,z-5);blob.visible=away<.06;
     const gust=1+2.2*gesture(t,27,19,1,2);for(let i=0;i<8;i++){const p=t*.085+rnd(i,40),q=p%1,r=Math.floor(p),x=(rnd(i,r+41)*2-1)*(E+90);put(x+Math.sin(t*1.4+i)*26*gust,260-q*(284+(Math.abs(x)<E?0:400)),-330+rnd(i,r+47)*190+q*40,15,2,10,LEAF[(i+r)%4],t*1.1*gust+i,Math.sin(t*1.7+i)*.7)}
