@@ -46,17 +46,24 @@ function arm({skin,sleeve,cuff,glove,len=190,ring,watch,nails,bracer,stripes}){
   g.add(solid(s));g.fingers=[-15.5,-5,5.5,16].map((z,i)=>{const L=[25,30,28,20][i],f=new THREE.Group(),q=[[-L/2,-5,0,L,10,9,h],[-L*.52,5,0,3,.8,8,dk]];if(nails)q.push([-L+3,4.4,0,7,1.6,7,nails]);if(ring===i)q.push([-8,-5.4,0,5,11,10,'#e2b64c']);f.add(solid(q));f.position.set(-18,10,z);g.add(f);return f});
   return g;
 }
+let seated=[]; // the joints of everyone who sits here, put right after every move
 // Someone who sits at a side of the table. `side` is 1 for the right and -1 for the left.
 function sitter(side,E,z,{coat,skin,hair,hat,legs='#23212b',wide=150,astride,shoes='#17141c',...look}){
-  const g=new THREE.Group(),cd='#'+new THREE.Color(coat).multiplyScalar(.8).getHexString(),a=arm({skin,sleeve:coat,...look}),b=arm({skin,sleeve:coat,...look}),chest=new THREE.Group();
-  chest.add(solid([[150,-200,0,120,300,250,coat],[150,100,0,96,26,210,coat],[150,126,0,60,12,80,cd],[88,-200,0,6,300,24,look.shirt||cd],...(astride?[[146,-4,0,104,40,astride*1.7,legs],...[-1,1].flatMap(d=>[[140,-250,d*(astride-10),66,290,58,legs],[126,-286,d*(astride-6),104,38,54,shoes],[126,-286,d*(astride-6),108,10,58,'#f0eee8']])]:[[60,-210,-62,190,74,78,legs],[60,-210,62,190,74,78,legs]]),[148,138,0,62,26,56,skin],[150,164,0,86,70,84,skin],[158,186,0,92,58,92,hair],[112,222,0,26,20,88,hair],[106,188,-18,2,9,8,'#1c1820'],[106,188,18,2,9,8,'#1c1820'],...(hat?[[146,228,0,150,7,146,hat],[150,235,0,88,34,86,hat],[150,240,0,91,9,89,cd]]:[])]));
+  const g=new THREE.Group(),cd='#'+new THREE.Color(coat).multiplyScalar(.8).getHexString(),a=arm({skin,sleeve:coat,len:118,...look}),b=arm({skin,sleeve:coat,len:118,...look}),chest=new THREE.Group();a.name=b.name='arm';chest.name='chest';
+  chest.add(solid([[150,-200,0,120,300,206,coat],[150,100,0,96,26,178,coat],...[-1,1].map(d=>[150,38,d*118,78,58,44,coat]),[150,126,0,60,12,80,cd],[88,-200,0,6,300,24,look.shirt||cd],...(astride?[[146,-4,0,104,40,astride*1.7,legs],...[-1,1].flatMap(d=>[[140,-250,d*(astride-10),66,290,58,legs],[126,-286,d*(astride-6),104,38,54,shoes],[126,-286,d*(astride-6),108,10,58,'#f0eee8']])]:[[60,-210,-62,190,74,78,legs],[60,-210,62,190,74,78,legs]]),[148,138,0,62,26,56,skin],[150,164,0,86,70,84,skin],[158,186,0,92,58,92,hair],[112,222,0,26,20,88,hair],[106,188,-18,2,9,8,'#1c1820'],[106,188,18,2,9,8,'#1c1820'],...(hat?[[146,228,0,150,7,146,hat],[150,235,0,88,34,86,hat],[150,240,0,91,9,89,cd]]:[])]));
   const rest=[[-62,0,-wide/2,.16],[-62,0,wide/2,-.16]];[a,b].forEach((m,i)=>{m.userData.rest=rest[i];m.position.set(...rest[i].slice(0,3));m.rotation.y=rest[i][3]});a.scale.z=-1; // thumbs point at each other
+  // the upper arm runs from the elbow to the shoulder, wherever the hand goes
+  const uppers=[a,b].map((m,i)=>{const d=i?1:-1,e=solid([[0,-16,0,42,32,50.5,coat]]),u=solid([[.5,-21,0,1,42,45,coat]]);e.position.set(146,12,0);m.add(e);u.name='upper';g.add(u);return{m,u,at:new THREE.Vector3(150,64,d*119)}}),X1=new THREE.Vector3(1,0,0),e=new THREE.Vector3(),w=new THREE.Vector3();
+  seated.push(()=>{for(const{m,u,at}of uppers){m.updateMatrix();e.set(146,12,0).applyMatrix4(m.matrix);w.copy(at).add(chest.position).sub(e);u.position.copy(e);u.scale.x=w.length();u.quaternion.setFromUnitVectors(X1,w.normalize())}});
 
   g.add(chest,a,b);g.position.set(side*E,T,z);g.scale.x=side;
   // moves: 0 to 1 how far an arm is lifted towards its owner
-  const lift=(m,q,up=150,out=150)=>{const r=m.userData.rest;m.position.set(r[0]+out*q,r[1]+up*q,r[2]*(1-.35*q));m.rotation.z=-.5*q;m.rotation.y=r[3]*(1-q)};
+  // the hand comes up in front of the mouth and the elbow swings out beside the body, so nothing passes through the chest
+  const lift=(m,q)=>{const r=m.userData.rest,d=Math.sign(r[2]);m.position.set(r[0]+(50-r[0])*q,r[1]+(118-r[1])*q,r[2]+(34*d-r[2])*q);m.rotation.z=-.6*q;m.rotation.y=r[3]+(-d*1.5-r[3])*Math.min(1,q*1.2)};
+  // a spot in the hand, for what it holds
+  const grip=(m,x,y,z)=>{m.updateWorldMatrix(true,false);return m.localToWorld(new THREE.Vector3(x,y,z))};
   const curl=(m,q)=>m.fingers.forEach(f=>{f.rotation.z=q*1.25;f.position.y=10+q*3});
-  return{g,a,b,chest,lift,curl,
+  return{g,a,b,chest,lift,curl,grip,
     // a resting hand never lies quite still: now and then it shifts to another spot
     rest(m,t,seed){const n=Math.floor(t/6.3+seed),e=smooth(((t/6.3+seed)%1)*6.3/.8),at=i=>[rnd(i,seed*9)*16-6,rnd(i,seed*9+1)*12-6,rnd(i,seed*9+2)*.22-.11],A=at(n-1),B=at(n);
       lift(m,0);m.position.x+=A[0]+(B[0]-A[0])*e;m.position.z+=A[1]+(B[1]-A[1])*e;m.rotation.y+=A[2]+(B[2]-A[2])*e;m.position.y+=Math.sin(Math.PI*e)*9+Math.sin(t*1.2+seed*5)*.8},
@@ -73,7 +80,11 @@ function stander(floor,{coat,legs,shoes='#17141c',hair='#2a2026',skin='#c98d68',
 // A cigarette held between the first two fingers. `tip` is where it burns.
 function smoke(m){
   const c=solid([[-20,-3,0,46,6,6,'#f4efe4'],[9,-3,0,14,6,6,'#d9954f']]),tip=new THREE.Object3D(),v=new THREE.Vector3();tip.position.x=-43;c.add(tip);m.fingers[0].position.z=-19.5;m.fingers[1].position.z=-4;m.fingers[2].position.z=6.5;m.add(c);
-  return tap=>{m.fingers.forEach((f,i)=>f.rotation.z=i<2?.12:.75+i*.08);c.position.set(-38,11,-11.8);c.rotation.z=-.55+tap*.85;m.updateWorldMatrix(true,true);return tip.getWorldPosition(v)};
+  // `d` brings it to the lips: it then points straight away from the face, whichever way the hand is turned
+  const X1=new THREE.Vector3(1,0,0),Z1=new THREE.Vector3(0,0,1),q0=new THREE.Quaternion(),q1=new THREE.Quaternion(),lips=new THREE.Vector3(),way=new THREE.Vector3();
+  return(tap,d=0)=>{m.fingers.forEach((f,i)=>f.rotation.z=i<2?.12:.75+i*.08);c.position.set(-38,11,-11.8);q0.setFromAxisAngle(Z1,-.55+tap*.85);
+    if(d){m.updateMatrix();const inv=m.matrix.clone().invert();lips.set(104,151,0).applyMatrix4(inv);way.set(.99,-.12,0).transformDirection(inv);q1.setFromUnitVectors(X1,way);q0.slerp(q1,d);c.position.lerp(lips.addScaledVector(way,-15),d)}c.quaternion.copy(q0);
+    m.updateWorldMatrix(true,true);return tip.getWorldPosition(v)};
 }
 // The other player's body, behind the cards: chest, shoulders, collar and head. They sit close to the table, so it is mostly the chest you see.
 function torso({sleeve,skin='#b98160',shirt,hair='#241a18',open}){
@@ -124,7 +135,7 @@ function tavern({P,HX}){
     if(!L)return;
     // left: lifts the tankard, tips it towards his mouth, sets it down with a thud, and drums while waiting
     const d=gesture(t,23,9,1,2.3,.8),tip=gesture(t,23,9.7,.7,1.1,.6),c9=t%23-13.1,thud=c9>0&&c9<.35?Math.sin(c9/.35*Math.PI)*5:0;
-    L.lift(L.a,d,95,92);L.curl(L.a,.62);L.a.position.y+=14*(1-d)+thud;L.a.rotation.z-=tip*.3;tank.position.set(-E-L.a.position.x+30,T+L.a.position.y-14*(1-d)+tip*10,34+L.a.position.z);tank.rotation.z=tip*.95;
+    L.lift(L.a,d);L.curl(L.a,.62);L.a.position.y+=14*(1-d)+thud;L.a.rotation.z-=tip*.12;{const v=L.grip(L.a,-30,0,0);tank.position.set(v.x+tip*8,v.y-14+tip*8,v.z)}tank.rotation.z=tip*.7;
     L.rest(L.b,t,.3);L.curl(L.b,hit);L.b.position.y+=hit*30*Math.abs(Math.sin(t*13));if(hit<.05)L.drum(L.b,t,(t%11)<5?1:0);L.sway(t,-tip*.5+hit*.6);
     // right: tosses a coin twice from an open palm, claps it on the table, looks, and picks it up again
     const u=t%11,h=R.a,flat=smooth((u-5.1)/.45)*(1-smooth((u-9.5)/.6)),aside=smooth((u-7)/.5)*(1-smooth((u-8.8)/.5)),bump=(v,a,b)=>v>a&&v<b?Math.sin((v-a)/(b-a)*Math.PI):0;
@@ -171,11 +182,11 @@ function bar({P,HX}){
     for(const b of back)b.step(t,false);pass(walk,t,37,11,9,E+520,-570);
     if(L){
       // left: takes a drag, and taps the ash off
-      const d=gesture(t,21,7,1.2,1.5),tap=gesture(t,21,15,.5,1.2);L.lift(L.a,d,170,190);const r=L.a;r.position.y+=16*(1-d)+tap*16+(tap>.9?Math.abs(Math.sin(t*9))*4:0);r.position.z+=tap*56;r.position.x-=tap*6;{const v=cig(tap);sx=v.x;sy=v.y;sz=v.z}thick=d>.5?.3:1;
+      const d=gesture(t,21,7,1.2,1.5),tap=gesture(t,21,15,.5,1.2);L.lift(L.a,d);const r=L.a;r.rotation.y+=tap*.3;r.position.y+=16*(1-d)+tap*16+(tap>.9?Math.abs(Math.sin(t*9))*4:0);r.position.z+=tap*56;r.position.x-=tap*6;{const v=cig(tap,d);sx=v.x;sy=v.y;sz=v.z}thick=d>.5?.3:1;
       if(tap>.9)for(let i=0;i<3;i++){const e=(t*2+i*.3)%1;put(sx+i*3-4,sy-e*14,sz,3,3,3,'#b9b4c0')}
       L.rest(L.b,t,.4);L.curl(L.b,hit);L.b.position.y+=hit*30*Math.abs(Math.sin(t*13));if(hit<.05)L.drum(L.b,t,(t%13)<4?1:0);L.sway(t,tap*.5+hit*.6);
       // right: riffles chips, and lifts the glass from time to time
-      const w=gesture(t,29,18,1,2.1,.9),sip=gesture(t,29,18.7,.6,1,.6);R.lift(R.a,w,95,92);R.curl(R.a,.55);R.a.position.y+=12*(1-w);R.a.rotation.z-=sip*.25;glass.position.set(E+R.a.position.x-42,T+R.a.position.y-12*(1-w),30+R.a.position.z);glass.rotation.z=-sip*.8;R.sway(t,-sip*.5+hit*.6);
+      const w=gesture(t,29,18,1,2.1,.9),sip=gesture(t,29,18.7,.6,1,.6);R.lift(R.a,w);R.curl(R.a,.55);R.a.position.y+=12*(1-w);R.a.rotation.z-=sip*.1;{const v=R.grip(R.a,-42,0,0);glass.position.set(v.x-sip*6,v.y-12+sip*8,v.z)}glass.rotation.z=-sip*.7;R.sway(t,-sip*.5+hit*.6);
       // the other hand cuts a stack of chips: the top half goes beside it, then the rest goes on top
       const n=Math.floor(t/3.6),c=t%3.6,A=n%2?17:-17,a=smooth((c-.35)/.65),e=smooth((c-1.9)/.65),h=R.b,go=(v,from,to)=>[A-2*A*v,from+(to-from)*v+Math.sin(Math.PI*v)*24];
       const up=go(a,15,0),rest=go(e,0,15),back=smooth((c-1.2)/.5),[hz,hy]=c<1.2?up:c<1.75?[-A+2*A*back,Math.sin(Math.PI*back)*16]:rest;
@@ -264,7 +275,8 @@ function bench({P,HX}){
   const bird=new THREE.Group(),trunk=solid([[0,8,0,42,24,24,'#565b68'],[-8.4,10,0,26,20,25,'#4a5a5c'],[28,16,0,24,7,14,'#3a3d48'],[4,20,-13,28,11,2,'#6d7280'],[4,20,13,28,11,2,'#6d7280'],[10,20,-14.2,5,11,.8,'#2b2d36'],[10,20,14.2,5,11,.8,'#2b2d36'],[-4,0,-5,3,8,3,'#8a4a42'],[-4,0,5,3,8,3,'#8a4a42'],[-7,0,-5,9,1.5,5,'#8a4a42'],[-7,0,5,9,1.5,5,'#8a4a42']]),beak=new THREE.Group(),wings=new THREE.Group();
   beak.add(solid([[2,-8,0,12,14,14,'#3f5a55'],[0,4,0,17,15,15,'#4b505c'],[-12,8,0,9,4,4,'#22202a'],[-3,11,-8,4,4,1,'#c8642c'],[-3,11,8,4,4,1,'#c8642c']]));beak.position.set(-20,28,0);
   const wl=solid([[0,0,-19,26,3,38,'#6d7280']]),wr=solid([[0,0,19,26,3,38,'#6d7280']]);wl.position.set(2,30,-10);wr.position.set(2,30,10);wings.add(wl,wr);bird.add(trunk,beak,wings);bird.scale.setScalar(P?.95:1.15);g.add(bird);
-  const home=P?[14,-306]:[-M+2,-222],blob=solid(disc(0,0,0,24,.5,dark),false);g.add(blob,solid(s));
+  const far0=[-M+2,-222],near0=[-M-22,238], // on a phone held sideways the messages cover the far corner, so the pigeon stays at the near one
+    blob=solid(disc(0,0,0,24,.5,dark),false);g.add(blob,solid(s));
   return{g,speaker:bt&&new THREE.Box3(new THREE.Vector3(bt[0]-56,T,bt[1]-22),new THREE.Vector3(bt[0]+56,T+48,bt[1]+22)),back:'#2c3520',foe:{sleeve:'#2f4a3c',hair:'#33231b',skin:'#c08a67',cuff:'#263c31'},life(t,put,haze,lamp01,hit){
     sun.forEach((m,i)=>{m.material.opacity=lamp01*(.7+.3*Math.sin(t*.5+i*1.7));m.position.x=(rnd(i,20)*2-1)*E+Math.sin(t*.35+i)*22});
     for(const b of back)b.step(t,false);
@@ -277,10 +289,11 @@ function bench({P,HX}){
       if(up>.9)dog.head.rotation.y=Math.sin((c1-1)*5)*.3;else if(hold&&!paws)dog.head.rotation.y=dir*smooth(Math.min(c1,stay-c1)/.6)*1.1}
     pass(run,t*1+20,61,9,6,E+560,-745);if(run.visible)run.step(t*1.9,true);
     casts.forEach((b,i)=>{cast[i].visible=b.visible;cast[i].material.opacity=.7*lamp01;cast[i].position.set(b.position.x+12,FL+1.5+i*.3,b.position.z-10)});
-    const c=t%38,away=smooth((c-29)/1.6)*(1-smooth((c-35)/1.8)),n=Math.floor(c/1.7),q=(c/1.7)%1,at=i=>[home[0]+(rnd(i,31)-.5)*56,home[1]+(rnd(i,32)-.5)*(P?16:44)],A=at(n),B=at(n+1),e=smooth(q/.3),walkB=away>0?0:Math.sin(Math.PI*clamp(q/.3)*3);
-    const x=A[0]+(B[0]-A[0])*e,z=A[1]+(B[1]-A[1])*e;bird.position.set(x-away*(P?-330:330),T+away*260,z-away*260);bird.visible=away<.98;bird.rotation.y=away>0?(P?Math.PI*.85:-.67)+(c>34?Math.PI:0):Math.atan2(B[1]-A[1],-(B[0]-A[0]));
+    const c=t%38,away=smooth((c-29)/1.6)*(1-smooth((c-35)/1.8)),n=Math.floor(c/1.7),q=(c/1.7)%1,home=innerHeight<480?near0:far0,at=i=>[home[0]+(rnd(i,31)-.5)*56,home[1]+(rnd(i,32)-.5)*(P?16:44)],A=at(n),B=at(n+1),e=smooth(q/.3),walkB=away>0?0:Math.sin(Math.PI*clamp(q/.3)*3);
+    const x=A[0]+(B[0]-A[0])*e,z=A[1]+(B[1]-A[1])*e;bird.position.set(x-away*(P?-330:330),T+away*260,z-away*260);bird.visible=!P&&away<.98; // on a phone there is no room for it beside the other player's cards
+    bird.rotation.y=away>0?(P?Math.PI*.85:-.67)+(c>34?Math.PI:0):Math.atan2(B[1]-A[1],-(B[0]-A[0]));
     const fly=away>0&&away<1;wings.visible=fly;if(fly){const a=Math.sin(t*30)*.9;wl.rotation.x=a;wr.rotation.x=-a}
-    const peck=away===0&&q>.45&&q<.9&&n%3!==0?Math.abs(Math.sin((q-.45)*Math.PI*4.4)):0;beak.position.set(-20-peck*6-Math.abs(walkB)*5,28-peck*20,0);beak.rotation.z=peck*.9;blob.position.set(x+7,T+.2,z-5);blob.visible=away<.06;
+    const peck=away===0&&q>.45&&q<.9&&n%3!==0?Math.abs(Math.sin((q-.45)*Math.PI*4.4)):0;beak.position.set(-20-peck*6-Math.abs(walkB)*5,28-peck*20,0);beak.rotation.z=peck*.9;blob.position.set(x+7,T+.2,z-5);blob.visible=!P&&away<.06;
     const gust=1+2.2*gesture(t,27,19,1,2);for(let i=0;i<8;i++){const p=t*.085+rnd(i,40),q=p%1,r=Math.floor(p),x=(rnd(i,r+41)*2-1)*(E+90);put(x+Math.sin(t*1.4+i)*26*gust,260-q*(284+(Math.abs(x)<E?0:400)),-330+rnd(i,r+47)*190+q*40,15,2,10,LEAF[(i+r)%4],t*1.1*gust+i,Math.sin(t*1.7+i)*.7)}
     const n2=t%26,lit=n2>12&&n2<16.5;idle.face.material.color.set(lit?'#25355f':'#0d0f18').multiplyScalar(lamp01);glow.material.opacity=lit?lamp01*.8:0;
     if(lit){const a=idle.rotation.y,at2=(x,z,w,d,c)=>put(idle.position.x+x*Math.cos(a)+z*Math.sin(a),T+8,idle.position.z-x*Math.sin(a)+z*Math.cos(a),w,1,d,c,a);at2(0,-18,36,14,'#eef1ff');at2(-10,-18,10,8,'#4cae6a')}
@@ -292,10 +305,10 @@ function bench({P,HX}){
       const on=(x,y,z,w,h,d,c)=>{const v=mine.localToWorld(new THREE.Vector3(x,y,z));put(v.x,v.y,v.z,w,h,d,c,mine.quaternion)};
       for(let i=0;i<4;i++){const y=((i*34-feed)%136+136)%136-68;if(Math.abs(y)>32)continue;on(0,7.5,y,36,1,18,pick(['#5b6ee1','#d95763','#4cae6a','#e0a93e','#7a5bd0'],i,Math.floor((i*34-feed)/136)))}
       {const z=16-20*(sw<.3?sw/.3:1-smooth((sw-.3)/.5));on(-17,12,z,22,8,11,'#c3906e');on(-31,7,z+5,12,12,12,'#b17f5f')}
-      const e=t%19,go=smooth((e-4)/.9)*(1-smooth((e-5.6)/.7)),eat=smooth((e-5.6)/.9)*(1-smooth((e-8)/1)),r=L.b;L.lift(r,eat,190,190);const q=1-eat;r.position.z=r.position.z*(1-go*.62)-go*58;r.position.x-=go*22;r.position.y+=go*26*q+hit*30*Math.abs(Math.sin(t*13));L.curl(r,Math.max(hit,eat*.5,go*.35));if(!go&&!eat&&hit<.05)L.drum(r,t,e>11?1:0);
-      crisp.visible=e>5.3&&e<7.6;crisp.position.set(-E-r.position.x+46,T+r.position.y+4,26+r.position.z);
+      const e=t%19,go=smooth((e-4)/.9)*(1-smooth((e-5.6)/.7)),eat=smooth((e-5.6)/.9)*(1-smooth((e-8)/1)),r=L.b;L.lift(r,eat);const q=1-eat;r.rotation.y-=go*.5*q;r.position.z=r.position.z*(1-go*.62)-go*58;r.position.x-=go*22;r.position.y+=go*26*q+hit*30*Math.abs(Math.sin(t*13));L.curl(r,Math.max(hit,eat*.5,go*.35));if(!go&&!eat&&hit<.05)L.drum(r,t,e>11?1:0);
+      crisp.visible=e>5.3&&e<7.6;crisp.position.copy(L.grip(r,-46,3,0));
       // right: smokes, taps the ash into the can, nods to the music
-      const d=gesture(t,22,8,1.2,1.5),tap=gesture(t,22,15,.6,1.3),h=R.a;R.lift(h,d,170,190);h.position.y+=16*(1-d)+tap*60+(tap>.9?Math.abs(Math.sin(t*9))*4:0);h.position.z+=tap*30;h.position.x-=tap*4;{const v=cig(tap);sx=v.x;sy=v.y;sz=v.z}thick=d>.5?.3:1;
+      const d=gesture(t,22,8,1.2,1.5),tap=gesture(t,22,15,.6,1.3),h=R.a;R.lift(h,d);h.rotation.y+=tap*.3;h.position.y+=16*(1-d)+tap*60+(tap>.9?Math.abs(Math.sin(t*9))*4:0);h.position.z+=tap*30;h.position.x-=tap*4;{const v=cig(tap,d);sx=v.x;sy=v.y;sz=v.z}thick=d>.5?.3:1;
       if(tap>.9)for(let i=0;i<3;i++){const e=(t*2+i*.3)%1;put(sx-i*3+3,sy-e*10,sz,3,3,3,'#b9b4c0')}
       if((t%22)>10.6&&(t%22)<12.8){const e=clamp((t%22-10.6)/2.2);for(let i=0;i<5;i++)haze(E-10-e*(60+i*26),T+96+i*7+e*16,24+Math.sin(i*2.1+t)*(8+e*22),9+i*3+e*9,7+i*2,9+i*3+e*9,'#d9d6d0',.3*(1-e))}
       R.rest(R.b,t,.6);R.curl(R.b,hit);R.b.position.y+=hit*30*Math.abs(Math.sin(t*13+1));if(hit<.05)R.drum(R.b,t*1.33,1);
@@ -315,21 +328,21 @@ function make(S){
   for(let i=0;i<14;i++){const m=new THREE.Mesh(box,new THREE.MeshBasicMaterial({transparent:true,depthWrite:false}));m.visible=false;fogs.push(m);S.add(m)}S.add(sparks);
   let place=null,yon=null,name=null,last=-1e9,shape='',foe=null,body=null,wide=false,held=90,cheer=-1e9,loud=0;
   return{names:Object.keys(all),get name(){return name},get speaker(){return place&&place.speaker||null},
-    set(n,size){const key=n+size.P;if(key===shape)return false;shape=key;name=n;sparks.count=0;if(place){S.remove(place.g);place.g.traverse(m=>{if(m.geometry&&m.geometry!==box)m.geometry.dispose();if(m.material){if(m.material.map&&m.material.map!==spotMap)m.material.map.dispose();m.material.dispose()}})}place=all[n](size);S.add(place.g);last=-1e9;
+    set(n,size){const key=n+size.P;if(key===shape)return false;shape=key;name=n;sparks.count=0;if(place){S.remove(place.g);place.g.traverse(m=>{if(m.geometry&&m.geometry!==box)m.geometry.dispose();if(m.material){if(m.material.map&&m.material.map!==spotMap)m.material.map.dispose();m.material.dispose()}})}seated=[];place=all[n](size);S.add(place.g);last=-1e9;
       // the other player: two hands that hold the cards, as far apart as the cards need
-      foe=[1,-1].map(d=>{const g=new THREE.Group(),a=arm({len:230,skin:'#b98160',...place.foe});a.fingers.forEach(f=>f.rotation.z=.5);a.rotation.set(0,size.P?1.42:1.12,0);g.add(a);g.scale.set(d*.86,.86,.86);place.g.add(g);return g});wide=!size.P;body=torso(place.foe);body.scale.setScalar(size.P?.84:1);place.g.add(body);yon=place.g.getObjectByName('yonder')||null;
+      foe=[1,-1].map(d=>{const g=new THREE.Group(),a=arm({len:230,skin:'#b98160',...place.foe});a.fingers.forEach(f=>f.rotation.z=.5);a.rotation.set(0,size.P?1.42:1.12,0);g.add(a);g.name='foe';g.scale.set(d*.86,.86,.86);place.g.add(g);return g});wide=!size.P;body=torso(place.foe);body.scale.setScalar(size.P?.84:1);place.g.add(body);yon=place.g.getObjectByName('yonder')||null;
       // looking up shadows is the dearest part of a pixel, so only what lies on the table does it
       place.g.traverse(m=>{if(!m.isMesh||!m.receiveShadow)return;const b=new THREE.Box3().setFromObject(m);if(b.min.y<T-60&&b.max.y<T-40||b.min.x>HX0(size)||b.max.x<-HX0(size)||b.max.z<-300)m.receiveShadow=false});return place.back},
     cheer(n){cheer=last;loud=Math.min(1,.45+n*.14)},
     tick(now,still,lamp,half,gap=62,far=true){
       if(yon&&yon.visible!==far){yon.visible=far;last=-1e9}
       if(!place||(still?last===lamp:now-last<gap))return false;last=still?lamp:now;let n=0,f=0;
-      foe.forEach((g,i)=>{g.visible=half!==null;if(half===null)return;if(!i)held+=(half-held)*(still?1:.3);g.position.set((i?-1:1)*(held+26),8+(still?0:Math.sin(now/900+i)*1.5),-226);
-        g.children[0].rotation.y=Math.acos(Math.max(-.75,Math.min(.75,((wide?168:140)-held-26)/198)))}); // each sleeve runs to its shoulder
+      foe.forEach((g,i)=>{g.visible=half!==null;if(half===null)return;if(!i)held+=(half-held)*(still?1:.3);const out=held+36+Math.max(0,69-held)*.8;g.position.set((i?-1:1)*out,8+(still?0:Math.sin(now/900+i)*1.5),-226);
+        g.children[0].rotation.y=Math.acos(Math.max(-.75,Math.min(.75,((wide?168:140)-out)/198)))}); // each sleeve runs to its shoulder
       body.visible=half!==null;body.position.set(still?0:Math.sin(now/2600)*3,still?0:Math.sin(now/1100)*1.6,wide?-452:-440);
       const hit=still?0:loud*(1-smooth((now-cheer-900)/700));
       place.life(still?3:now/1000,(x,y,z,w,h,d,c,ry=0,rx=0)=>{if(n>=64)return;o.position.set(x,y,z);if(ry.isQuaternion)o.quaternion.copy(ry);else o.rotation.set(rx,ry,0);o.scale.set(w,h,d);o.updateMatrix();sparks.setMatrixAt(n,o.matrix);sparks.setColorAt(n++,k.set(c).multiplyScalar(.25+.75*lamp))},
-        (x,y,z,w,h,d,c,a)=>{const m=fogs[f++];if(!m)return;m.visible=true;m.position.set(x,y,z);m.scale.set(w,h,d);m.material.color.set(c);m.material.opacity=a*lamp},lamp,hit<.02?0:hit);
+        (x,y,z,w,h,d,c,a)=>{const m=fogs[f++];if(!m)return;m.visible=true;m.position.set(x,y,z);m.scale.set(w,h,d);m.material.color.set(c);m.material.opacity=a*lamp},lamp,hit<.02?0:hit);for(const f of seated)f();
       for(;f<fogs.length;f++)fogs[f].visible=false;sparks.count=n;sparks.instanceMatrix.needsUpdate=sparks.instanceColor.needsUpdate=true;return true;
     }};
 }
