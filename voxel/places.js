@@ -54,7 +54,13 @@ function sitter(side,E,z,{coat,skin,hair,hat,legs='#23212b',wide=150,astride,sho
   // moves: 0 to 1 how far an arm is lifted towards its owner
   const lift=(m,q,up=150,out=150)=>{const r=m.userData.rest;m.position.set(r[0]+out*q,r[1]+up*q,r[2]*(1-.35*q));m.rotation.z=-.5*q;m.rotation.y=r[3]*(1-q)};
   const curl=(m,q)=>m.fingers.forEach(f=>{f.rotation.z=q*1.25;f.position.y=10+q*3});
-  return{g,a,b,chest,lift,curl,drum(m,t,on=1){m.fingers.forEach((f,i)=>{const q=(t*1.5+(3-i)*.13)%1;f.rotation.z=on*(q<.22?-.42*Math.sin(q/.22*Math.PI):0)})}};
+  return{g,a,b,chest,lift,curl,
+    // a resting hand never lies quite still: now and then it shifts to another spot
+    rest(m,t,seed){const n=Math.floor(t/6.3+seed),e=smooth(((t/6.3+seed)%1)*6.3/.8),at=i=>[rnd(i,seed*9)*16-6,rnd(i,seed*9+1)*12-6,rnd(i,seed*9+2)*.22-.11],A=at(n-1),B=at(n);
+      lift(m,0);m.position.x+=A[0]+(B[0]-A[0])*e;m.position.z+=A[1]+(B[1]-A[1])*e;m.rotation.y+=A[2]+(B[2]-A[2])*e;m.position.y+=Math.sin(Math.PI*e)*9+Math.sin(t*1.2+seed*5)*.8},
+    // breathing, a slow sway, and `lean` towards the table
+    sway(t,lean=0){const f=side*3+z;chest.position.set(Math.sin(t*.41+f)*6-lean*26,Math.sin(t*1.25+f)*3,Math.sin(t*.29+f*2)*6)},
+    drum(m,t,on=1){m.fingers.forEach((f,i)=>{const q=(t*1.5+(3-i)*.13)%1;f.rotation.z=on*(q<.22?-.42*Math.sin(q/.22*Math.PI):0)})}};
 }
 // Someone who stands or walks: from above you see shoulders, and legs further down.
 function stander(floor,{coat,legs,shoes='#17141c',hair='#2a2026',skin='#c98d68',hat}){
@@ -87,7 +93,7 @@ function tavern({P,HX}){
     L=sitter(-1,E,34,{coat:'#27352f',skin:'#b97f5c',hair:'#2a1d18',hat:'#1c2622',bracer:'#4a3122',shirt:'#6b5a44',wide:210});
     R=sitter(1,E,24,{coat:'#3b2026',skin:'#8a5a3e',hair:'#16120f',glove:'#2a2126',cuff:'#8c919c',wide:220,ring:1});g.add(L.g,R.g);
     for(const[i,a,b]of[[0,-M-4,14],[1,-M+16,38],[2,-M-28,40],[3,-M+2,60],[4,-M-26,2]])for(let n=0;n<=(i===0?4:i%2);n++)s.push(...disc(a+n%2,T+n*4,b,12,3.4,(i+n)%2?'#d9a23c':'#b98228',{u:4}));
-    const die=(x,z,n)=>{s.push([x,T,z,20,20,20,'#d9cdb4']);const q=[[0,0],[-6,-6],[6,6],[-6,6],[6,-6]];for(const[a,b]of n===3?q.slice(0,3):n===5?q:q.slice(1))s.push([x+a,T+20,z+b,4,.6,4,'#3a2317'])};die(-M+6,-34,5);die(-M-24,-46,3);
+    const die=(x,z,n)=>{s.push([x,T,z,20,20,20,'#d9cdb4']);const q=[[0,0],[-6,-6],[6,6],[-6,6],[6,-6]];for(const[a,b]of n===3?q.slice(0,3):n===5?q:q.slice(1))s.push([x+a,T+20,z+b,4,.6,4,'#3a2317'])};die(-M+12,92,5);die(-M-20,84,3);
     // a dagger driven into the table, and a letter with a broken seal
     const dx=M+34,dz=-226;s.push([dx+12,T+.1,dz-6,44,.5,16,dark],[dx,T,dz,5,44,15,'#aab2bf'],[dx+2.6,T,dz,1,44,5,'#dfe5ee'],[dx,T+44,dz,13,7,46,'#8a6a34'],[dx,T+51,dz,11,34,11,'#3a241b'],[dx,T+85,dz,15,10,15,'#b98a3c']);
     s.push([M+14,T,10,64,1,84,'#cdbb92'],[M+14,T+1,-12,46,.5,3,'#5d4a35'],[M+14,T+1,-2,40,.5,3,'#5d4a35'],[M+14,T+1,8,46,.5,3,'#5d4a35'],[M+14,T+1,18,28,.5,3,'#5d4a35'],...disc(M+28,T+1,38,9,3,'#8e2a2a',{u:3}));
@@ -100,12 +106,16 @@ function tavern({P,HX}){
     for(let i=0;i<7;i++){const p=t*.11+rnd(i),q=p%1,x=-E*.75+rnd(i,Math.floor(p))*E*.9;put(x+Math.sin(t*1.3+i)*16,T+10+q*150,-330+rnd(i,4)*150,4*(1-q),4*(1-q),4*(1-q),i%2?'#ff9a3c':'#ffcf6b')}
     for(const b of back)b.step(t,false);pass(walk,t,41,14,9,E+520,-560);
     if(!L)return;
-    // left: drinks, and drums on the wood while waiting
-    const d=gesture(t,23,9,1.1,1.7);L.lift(L.a,d,170,190);L.curl(L.a,.62);L.a.position.y+=14*(1-d);tank.position.set(-E+(-L.a.position.x)*1+30,T+L.a.position.y-14*(1-d),34+L.a.position.z);tank.rotation.z=-d*.5;
-    L.lift(L.b,0);L.curl(L.b,hit);L.b.position.y+=hit*30*Math.abs(Math.sin(t*13));if(hit<.05)L.drum(L.b,t,(t%11)<5?1:0);
-    // right: a gloved hand flips a coin, the other lies still
-    const c=(t%5.2)/1.15,fly=c<1;R.lift(R.a,0);R.curl(R.a,.45);R.a.position.y+=6+(fly&&c<.2?Math.sin(c/.2*Math.PI)*9:0);coin.position.set(E-62-26,T+30+(fly?Math.sin(Math.PI*c)*96:0),24-110+24);coin.rotation.x=fly?c*Math.PI*6:0;
-    R.lift(R.b,0);R.curl(R.b,hit);R.b.position.y+=hit*30*Math.abs(Math.sin(t*13+1));for(const q of[L,R])q.chest.position.y=Math.sin(t*1.2+q.g.position.x)*2;
+    // left: lifts the tankard, tips it towards his mouth, sets it down with a thud, and drums while waiting
+    const d=gesture(t,23,9,1,2.3,.8),tip=gesture(t,23,9.7,.7,1.1,.6),c9=t%23-13.1,thud=c9>0&&c9<.35?Math.sin(c9/.35*Math.PI)*5:0;
+    L.lift(L.a,d,95,92);L.curl(L.a,.62);L.a.position.y+=14*(1-d)+thud;L.a.rotation.z-=tip*.3;tank.position.set(-E-L.a.position.x+30,T+L.a.position.y-14*(1-d)+tip*10,34+L.a.position.z);tank.rotation.z=tip*.95;
+    L.rest(L.b,t,.3);L.curl(L.b,hit);L.b.position.y+=hit*30*Math.abs(Math.sin(t*13));if(hit<.05)L.drum(L.b,t,(t%11)<5?1:0);L.sway(t,-tip*.5+hit*.6);
+    // right: tosses a coin twice from an open palm, claps it on the table, looks, and picks it up again
+    const u=t%11,h=R.a,flat=smooth((u-5.1)/.45)*(1-smooth((u-9.5)/.6)),aside=smooth((u-7)/.5)*(1-smooth((u-8.8)/.5)),bump=(v,a,b)=>v>a&&v<b?Math.sin((v-a)/(b-a)*Math.PI):0;
+    const v=u<4.8?u%2.4:9,q=clamp((v-.45)/1),air=v<9&&q>0&&q<1;R.lift(h,0);
+    h.position.y+=(1-flat)*36+Math.sin(Math.PI*flat)*26-bump(v,0,.34)*12+bump(v,.26,.85)*30-bump(v,1.38,1.75)*13+aside*8;h.position.x+=aside*54;h.position.z-=aside*14;h.rotation.x=Math.PI*(1-flat);h.rotation.z=bump(v,.2,.7)*-.28;
+    R.curl(h,air?.12:flat>.5?.06:.3);coin.position.set(E-62-10,flat>.5?T+2:T+h.position.y+4+(air?4*104*q*(1-q):0),24-110+(1-flat)*2);coin.rotation.x=air?q*Math.PI*10:0;
+    R.rest(R.b,t,.7);R.curl(R.b,hit);R.b.position.y+=hit*30*Math.abs(Math.sin(t*13+1));R.sway(t,aside*.7+hit*.6);
   }};
 }
 
@@ -141,11 +151,13 @@ function bar({P,HX}){
       // left: takes a drag, and taps the ash off
       const d=gesture(t,21,7,1.2,1.5),tap=gesture(t,21,15,.5,1.2);L.lift(L.a,d,170,190);const r=L.a;r.position.y+=16*(1-d)+tap*16+(tap>.9?Math.abs(Math.sin(t*9))*4:0);r.position.z+=tap*56;r.position.x-=tap*6;{const v=cig(tap);sx=v.x;sy=v.y;sz=v.z}thick=d>.5?.3:1;
       if(tap>.9)for(let i=0;i<3;i++){const e=(t*2+i*.3)%1;put(sx+i*3-4,sy-e*14,sz,3,3,3,'#b9b4c0')}
-      L.lift(L.b,0);L.curl(L.b,hit);L.b.position.y+=hit*30*Math.abs(Math.sin(t*13));if(hit<.05)L.drum(L.b,t,(t%13)<4?1:0);
+      L.rest(L.b,t,.4);L.curl(L.b,hit);L.b.position.y+=hit*30*Math.abs(Math.sin(t*13));if(hit<.05)L.drum(L.b,t,(t%13)<4?1:0);L.sway(t,tap*.5+hit*.6);
       // right: riffles chips, and lifts the glass from time to time
-      const w=gesture(t,29,18,1.1,1.6);R.lift(R.a,w,170,190);R.curl(R.a,.55);R.a.position.y+=12*(1-w);glass.position.set(E+R.a.position.x-42,T+R.a.position.y-12*(1-w),30+R.a.position.z);glass.rotation.z=w*.45;
-      R.lift(R.b,0);R.curl(R.b,.5*(1-hit)+hit);R.b.position.y+=8+hit*26*Math.abs(Math.sin(t*13+1));chips.forEach((m,i)=>{const e=clamp(((t*1.1)%2.4-i*.11)/.34),up=i*5+Math.sin(Math.PI*e)*(20+i*4);m.position.set(E-62-54+(i%2)*Math.sin(Math.PI*e)*7,T+up,30+108)});
-      for(const q of[L,R])q.chest.position.y=Math.sin(t*1.1+q.g.position.x)*2;
+      const w=gesture(t,29,18,1,2.1,.9),sip=gesture(t,29,18.7,.6,1,.6);R.lift(R.a,w,95,92);R.curl(R.a,.55);R.a.position.y+=12*(1-w);R.a.rotation.z-=sip*.25;glass.position.set(E+R.a.position.x-42,T+R.a.position.y-12*(1-w),30+R.a.position.z);glass.rotation.z=-sip*.8;R.sway(t,-sip*.5+hit*.6);
+      // the other hand cuts a stack of chips: the top half goes beside it, then the rest goes on top
+      const n=Math.floor(t/3.6),c=t%3.6,A=n%2?17:-17,a=smooth((c-.35)/.65),e=smooth((c-1.9)/.65),h=R.b,go=(v,from,to)=>[A-2*A*v,from+(to-from)*v+Math.sin(Math.PI*v)*24];
+      const up=go(a,15,0),rest=go(e,0,15),back=smooth((c-1.2)/.5),[hz,hy]=c<1.2?up:c<1.75?[-A+2*A*back,Math.sin(Math.PI*back)*16]:rest;
+      R.lift(h,0);h.position.z+=hz;h.position.y+=hy+13;R.curl(h,.5);chips.forEach((m,i)=>{const[z,y]=(i>2)===(n%2===0)?up:rest;m.position.set(E-62-40,T+y+(i%3)*5,138+z)});
       if((t%21)>9.6&&(t%21)<11.8){const e=clamp((t%21-9.6)/2.2);for(let i=0;i<5;i++)haze(-E+10+e*(60+i*26),T+96+i*7+e*16,14+Math.sin(i*2.1+t)*(8+e*22),9+i*3+e*9,7+i*2,9+i*3+e*9,'#cfd3e6',.3*(1-e))}
     }
     put(sx,sy,sz,6,7,7,hot>.5?'#ff7a3a':'#d8452a');
@@ -230,8 +242,8 @@ function bench({P,HX}){
       const d=gesture(t,22,8,1.2,1.5),tap=gesture(t,22,15,.6,1.3),h=R.a;R.lift(h,d,170,190);h.position.y+=16*(1-d)+tap*60+(tap>.9?Math.abs(Math.sin(t*9))*4:0);h.position.z+=tap*30;h.position.x-=tap*4;{const v=cig(tap);sx=v.x;sy=v.y;sz=v.z}thick=d>.5?.3:1;
       if(tap>.9)for(let i=0;i<3;i++){const e=(t*2+i*.3)%1;put(sx-i*3+3,sy-e*10,sz,3,3,3,'#b9b4c0')}
       if((t%22)>10.6&&(t%22)<12.8){const e=clamp((t%22-10.6)/2.2);for(let i=0;i<5;i++)haze(E-10-e*(60+i*26),T+96+i*7+e*16,24+Math.sin(i*2.1+t)*(8+e*22),9+i*3+e*9,7+i*2,9+i*3+e*9,'#d9d6d0',.3*(1-e))}
-      R.lift(R.b,0);R.curl(R.b,hit);R.b.position.y+=hit*30*Math.abs(Math.sin(t*13+1));if(hit<.05)R.drum(R.b,t*1.33,1);
-      for(const q of[L,R])q.chest.position.y=Math.sin(t*1.1+q.g.position.x)*2;const beat=Math.pow(1-(t*2)%1,2);R.chest.position.y+=beat*3;
+      R.rest(R.b,t,.6);R.curl(R.b,hit);R.b.position.y+=hit*30*Math.abs(Math.sin(t*13+1));if(hit<.05)R.drum(R.b,t*1.33,1);
+      L.sway(t,go*.8*(1-eat)+hit*.6);R.sway(t,tap*.5+hit*.6);const beat=Math.pow(1-(t*2)%1,2);R.chest.position.y+=beat*3;
       for(let i=0;i<7;i++)put(bt[0]-30+i*10,T+6+(8+20*Math.abs(Math.sin(t*(3+i*.7)+i))*(.4+.6*beat))/2,bt[1]+20.6,6,8+20*Math.abs(Math.sin(t*(3+i*.7)+i))*(.4+.6*beat),1.5,i%2?'#e0a93e':'#d95763');
     }
     put(sx,sy,sz,6,7,7,Math.sin(t*1.1)>0?'#ff7a3a':'#d8452a');
@@ -250,8 +262,8 @@ function make(S){
       // the other player: two hands that hold the cards, as far apart as the cards need
       foe=[1,-1].map(d=>{const g=new THREE.Group(),a=arm({len:230,skin:'#b98160',...place.foe});a.fingers.forEach(f=>f.rotation.z=.5);a.rotation.set(0,size.P?1.42:1.12,0);g.add(a);g.scale.set(d*.86,.86,.86);place.g.add(g);return g});return place.back},
     cheer(n){cheer=last;loud=Math.min(1,.45+n*.14)},
-    tick(now,still,lamp,half){
-      if(!place||(still?last===lamp:now-last<62))return false;last=still?lamp:now;let n=0,f=0;
+    tick(now,still,lamp,half,gap=62){
+      if(!place||(still?last===lamp:now-last<gap))return false;last=still?lamp:now;let n=0,f=0;
       foe.forEach((g,i)=>{g.visible=half!==null;if(half===null)return;if(!i)held+=(half-held)*(still?1:.3);g.position.set((i?-1:1)*(held+26),8+(still?0:Math.sin(now/900+i)*1.5),-226)});
       const hit=still?0:loud*(1-smooth((now-cheer-900)/700));
       place.life(still?3:now/1000,(x,y,z,w,h,d,c,ry=0,rx=0)=>{if(n>=64)return;o.position.set(x,y,z);o.rotation.set(rx,ry,0);o.scale.set(w,h,d);o.updateMatrix();sparks.setMatrixAt(n,o.matrix);sparks.setColorAt(n++,k.set(c).multiplyScalar(.25+.75*lamp))},

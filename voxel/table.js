@@ -7,7 +7,7 @@ let still=false;try{still=localStorage.getItem('danisz_voxel_still')==='1'}catch
 document.body.classList.toggle('still',still);
 const hud=document.createElement('div');hud.id='hud';hud.hidden=true;
 hud.innerHTML=`<div id="top"><div><p id="status" role="status"></p><p id="log"></p><p id="flag" hidden></p></div><span id="turns"></span></div>
-<span class="n" id="nDeck" hidden></span><span class="n" id="nPile" hidden></span><span class="n" id="nCut" hidden></span><span class="n" id="nAi" hidden></span><span class="n" id="nClock" role="timer" hidden></span>
+<span class="told" id="nDeck" hidden></span><span class="told" id="nPile" hidden></span><span class="told" id="nCut" hidden></span><span class="n" id="nAi" hidden></span><span class="n" id="nClock" role="timer" hidden></span>
 <div id="keys"><button id="take" class="vx blue" type="button" hidden></button><button id="play" class="vx main" type="button" hidden></button></div>
 <section id="end" hidden><h1 id="endWord" data-vt="win"></h1><p id="endTurns" data-vt="ice"></p><div><button id="again" class="vx main" type="button"></button><button id="leave" class="vx blue" type="button"></button></div></section>
 <div id="toast" role="alert" hidden></div>`;
@@ -42,7 +42,7 @@ const boardLook=new THREE.MeshLambertMaterial({vertexColors:true}),unseen=new TH
 let P=false,HX=292,DX=188,SX=100,board=null;
 const HZ=204,U=4,felt=['#2e4928','#2b4526','#314d2b','#2e4928'],wood=['#663931','#70413a','#5d332c'];
 function setTable(portrait){
-  P=portrait;HX=P?172:292;DX=P?100:188;SX=P?76:80;
+  P=portrait;HX=P?172:292;DX=P?108:188;SX=P?76:80;
   const NX=HX/U,NZ=HZ/U,slots=[[0,Z.mid,11,15],[DX,Z.mid,11,15],[-DX,Z.mid,11,15]];
   for(const i of[-1,0,1])slots.push([i*SX,Z.ai,8,11],[i*SX,Z.me,8,11]);
   const line=(i,j)=>slots.some(([sx,sz,a,b])=>{const x=Math.abs(i-sx/U),z=Math.abs(j-sz/U);return(x===a&&z<=b)||(z===b&&x<=a)});
@@ -421,11 +421,23 @@ function ui(){
   gloom(over?.62:0);Blocks.stir();counts();
 }
 const pin=new V3();
+// The card counts are part of the felt: under the deck and the cut cards, and to the right of the pile.
+let painted='',counted=null;
+function paint(deck,pile,cut){
+  const key=[deck,pile,cut,P,lang].join();if(key===painted)return;painted=key;const list=[],u=P?3:4;
+  const put=(lines,x,z,u)=>Blocks.runs(lines,(a,b,w)=>list.push({x:x+(a+w/2)*u,y:0,z:z-(b+.5)*u,w:w*u,h:1.4,d:u,c:'#f0c65c'}));
+  if(deck)put([String(deck)],P?135:DX,P?80:76,u);
+  if(pile)put(P?[...String(pile)]:[String(pile)],P?55:96,P?Z.mid-36:Z.mid,u);
+  if(cut){put([String(cut)],P?-135:-DX,P?80:76,u);if(!P)put([Blocks.plain(t('cutCount',{n:''}))],-DX,99,2)}
+  if(counted){S.remove(counted);counted.material.dispose();counted.dispose();counted=null}
+  if(list.length){counted=build(list);S.add(counted)}
+  for(const[id,n,x]of[['nDeck',deck,deck],['nPile',pile,pile],['nCut',cut,t('cutCount',{n:cut})]]){$(id).hidden=!n;$(id).textContent=x}
+  dirty=true;
+}
 function counts(){
   if(!playing)return;const v=seen||gameState,hide=mode()==='nightmare',n=(id,val,x,y,z)=>{const e=$(id);e.hidden=val===null||!!gameState.winner||!gameState.turn;if(e.hidden)return;e.textContent=val;pin.set(x,y,z).project(C);
     e.style.transform=`translate(${((pin.x+1)/2*VW).toFixed(1)}px,${((1-pin.y)/2*VH).toFixed(1)}px) translate(-50%,-50%)`};
-  n('nDeck',v.deck.length||null,DX,v.deck.length*PITCH+4,Z.mid+62);n('nPile',hide||!v.pile.length?null:v.pile.length,0,v.pile.length*PITCH+4,Z.mid+62);
-  n('nCut',v.discardOut.length?t('cutCount',{n:v.discardOut.length}):null,-DX,v.discardOut.length*PITCH*.8+4,Z.mid+62);
+  const on=!gameState.winner&&gameState.turn;paint(on?v.deck.length:0,on&&!hide?v.pile.length:0,on?v.discardOut.length:0);
   const who=role&&net.name;let name=v.ai.hand.length&&!hide?String(v.ai.hand.length):null;
   if(who){const b=getBanner(net.banner);name=who+(name?` (${name})`:'');const e=$('nAi'),c=net.ranked&&net.elo!=null?eloTier(net.elo).color:'#fff';
     e.style.color=c;Wares.wear(e,net.banner);e.style.webkitTextStroke=b&&isColorTooClose(c,b.color)?'.5px '+darkenColor(b.color):''}
@@ -707,7 +719,8 @@ function tick(n){
   const raw=n-before,dt=Math.min(100,raw);before=now=n;for(let i=timers.length-1;i>=0;i--)if(timers[i].at<=now)timers.splice(i,1)[0].r();
   for(const u of cards.values())if(u.mv){move(u);dirty=shade=true}
   for(let i=fx.length-1;i>=0;i--){dirty=true;if(!fx[i]())fx.splice(i,1)}
-  burn();shine();turnLight();runClock();if(places.tick(n,still,(1-gloomNow)*(1-hush),playing&&seen&&seen.ai.hand.length?Math.min(40,seen.ai.hand.length>1?HX*1.25/(seen.ai.hand.length-1):0)*(seen.ai.hand.length-1)/2+29:null))dirty=true;
+  burn();shine();turnLight();runClock();if(places.tick(n,still,(1-gloomNow)*(1-hush),playing&&seen&&seen.ai.hand.length?Math.min(40,seen.ai.hand.length>1?HX*1.25/(seen.ai.hand.length-1):0)*(seen.ai.hand.length-1)/2+29:null,!P&&sharp>=Math.min(devicePixelRatio,2)?30:62))dirty=true; // smoother hands where the device keeps up
+
   if(gloomNow!==gloomTo){gloomNow=still||Math.abs(gloomTo-gloomNow)<.02?gloomTo:gloomNow+(gloomTo-gloomNow)*Math.min(1,dt/120);look();dirty=true}
   if(Blocks.more)dirty=true;
   if(near!==nearTo){near=nearTo>near?Math.min(nearTo,near+dt/1100):Math.max(nearTo,near-dt/1100);look();counts();dirty=true}
