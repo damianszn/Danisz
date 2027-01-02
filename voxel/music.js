@@ -1,7 +1,7 @@
-// A very quiet tune for each place, made on the spot like the other sounds. The speaker on the bench has two.
+// A very quiet tune for each place, made on the spot like the other sounds. The speaker on the bench has three.
 const Music=(()=>{
 const KEY='danisz_music_off',SIDE='danisz_speaker',LOUD=.5,read=k=>{try{return localStorage.getItem(k)}catch(e){return null}},write=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
-let off=read(KEY)==='1',side=read(SIDE)==='1'?1:0,place='bench',ctx=null,bus=null,noise=null,tune=null,step=0,at=0,woken=false;
+let off=read(KEY)==='1',side=[0,1,2].includes(+read(SIDE))?+read(SIDE):0,place='bench',ctx=null,bus=null,noise=null,tune=null,step=0,at=0,woken=false;
 const rnd=(a,b=0)=>{const n=Math.sin(a*12.9898+b*78.233)*43758.5453;return n-Math.floor(n)},hz=m=>440*Math.pow(2,(m-69)/12);
 // one note: attack a, length d
 function note(m,t,d,type,peak,a=.012,bend=0){const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.setValueAtTime(hz(m),t);if(bend)o.frequency.exponentialRampToValueAtTime(hz(m+bend),t+d*.6);
@@ -21,6 +21,13 @@ const TUNES={
     if(s===4||s===12)for(const[d,v]of[[0,.03],[.33,.014],[.66,.007]])c.slice(1).forEach(m=>note(m+12,t+d,.11,'square',v*.45,.004));
     const line=[0,-1,-1,0,-1,-1,7,-1,-1,-1,0,-1,3,-1,5,-1][s];if(line>=0)note(c[0]-12+(b===3&&line===3?4:line),t,.34,'sine',.13);
     if(b===3&&s===14||b===1&&s===10&&n%2)for(let k=0;k<4;k++)note(81-k%2*5,t+k*.28,.22,'triangle',.022/(k+1))}},
+  // the bench, side three: a small bossa nova, a soft guitar over two bars of clave
+  bench2:{beat:60/126/2,steps:64,bright:2200,play(i,t,n){const b=i>>3,s=i%8,w=i%16,c=[[50,60,64,65,69],[50,60,64,65,69],[43,59,64,65,69],[43,59,62,65,69],[48,59,62,64,67],[48,59,62,64,69],[45,55,61,64,70],[45,55,61,64,67]][b],gt=(m,d,v)=>{note(m,t,d,'triangle',v,.004);note(m+12,t,d*.3,'sine',v*.25,.003)};
+    if(s===0||s===4)note(s?c[0]+(c[0]>46?-5:7)-(c[0]>46?0:12):c[0]-12,t,.42,'sine',.1);if(s===3||s===7)note(c[0]-12,t,.13,'sine',.045);
+    if([0,3,6,10,13].includes(w))c.slice(1).forEach((m,j)=>{note(m,t+j*.007,w===0||w===10?.6:.26,'triangle',.024,.004)});
+    hiss(t,.03,s%2?.007:.012,6800);if([0,3,6,10,12].includes(w))hiss(t,.022,.02,2600);
+    const mel=[[76,0,0,74,0,0,72,0],[0,0,69,0,72,0,0,74],[76,0,0,0,0,74,0,71],[0,0,0,0,0,0,0,0],[74,0,0,71,0,0,67,0],[0,0,69,0,71,0,0,0],[73,0,0,0,70,0,0,69],[0,0,0,0,0,0,67,69]][b][s];
+    if(mel&&!(n%2&&b>3))gt(mel+(n%4===2&&b<4?-12:0),.75,.034)}},
   // the tavern: a lute in the corner, in three
   tavern:{beat:60/92/2,steps:48,bright:2400,play(i,t,n){const b=Math.floor(i/6),s=i%6,r=[50,50,48,48,53,48,45,50][b],third=[3,3,4,4,4,4,3,3][b],pluck=(m,t,v,d=.9)=>{note(m,t,d,'triangle',v,.004);note(m+12,t,d*.35,'sawtooth',v*.1,.003)};
     if(s===0)pluck(r-12+(r<48?12:0),t,.07,1.4);if(s%2===0&&s)[7,12+third].forEach((o,j)=>pluck(r+o,t+j*.02,.026,.6));
@@ -45,7 +52,7 @@ function beat(){
 }
 setInterval(beat,250);document.addEventListener('visibilitychange',beat);
 for(const e of['pointerup','keydown'])addEventListener(e,()=>{woken=true;beat()}); // browsers allow sound only after a click
-return{get off(){return off},setOff(v){off=v;write(KEY,v?'1':'0');beat()},get side(){return side},get playing(){return on()&&woken},flip(){side=1-side;write(SIDE,String(side));beat()},set place(n){place=n;beat()},
+return{get off(){return off},setOff(v){off=v;write(KEY,v?'1':'0');beat()},get side(){return side},get playing(){return on()&&woken},flip(){side=(side+1)%3;write(SIDE,String(side));beat()},set place(n){place=n;beat()},
   // for the tests: a whole round of a tune without loudspeakers
   async sample(n,secs){const old=[ctx,bus,noise,tune,step,at],o=new OfflineAudioContext(1,44100*secs,44100);open(o);begin(n);run(secs);[ctx,bus,noise,tune,step,at]=old;return(await o.startRendering()).getChannelData(0)},tunes:Object.keys(TUNES)};
 })();

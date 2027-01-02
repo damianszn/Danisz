@@ -46,6 +46,8 @@ canvas:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid 
 .setup{display:grid;gap:14px;width:min(980px,100%);grid-template-columns:1fr;flex:0 1 auto}
 .setup .side{display:grid;gap:14px;align-content:start}
 @media(min-aspect-ratio:1/1){.setup{grid-template-columns:1fr 1fr}}
+/* both columns end on the same line; a long ranking scrolls inside its panel, so the button always stays in view */
+@media(min-aspect-ratio:1/1) and (min-height:481px){.setup{max-height:calc(100vh - 170px);grid-template-rows:minmax(0,1fr)}.setup .side{min-height:0;align-content:stretch;grid-template-rows:minmax(0,1fr) auto}}
 .setup .vx{min-height:82px}
 table.ranks{width:100%;border-collapse:collapse;font-size:22px}
 table.ranks th{font-weight:400;font-size:17px;color:#aebbe6;text-align:left}
@@ -182,3 +184,14 @@ table.ranks td:first-child{width:34px;text-align:center}table.ranks :is(td,th):l
 #nClock{font-size:26px}@media(max-aspect-ratio:17/20){#nClock{font-size:20px}}
 
 table.ranks .low td{border-top:2px dashed #4a5688;color:#ffb0a0;padding-top:6px}table.ranks .low small{display:block;font-size:15px;color:#aebbe6}
+
+/* ranked: the ranking on one side; your rank, the code field and the two buttons on the other */
+table.ranks td:last-child{white-space:nowrap}table.ranks .me td:nth-child(2){color:var(--tan)}
+.rank{display:flex;flex-direction:column}.rank h2{display:flex;align-items:center;gap:10px}.rank h2 b{margin-left:auto;font-weight:400}
+.rank li{display:flex;align-items:center;gap:10px;margin:0;padding:3px 10px;opacity:.55}.rank li span{color:var(--c)}.rank li i{margin-left:auto;font-style:normal}.rank li.on{opacity:1;background:#1f2549}
+#screen .rank .live{margin:auto 0 0;padding-top:12px;text-align:center;color:#aebbe6}.slot{height:48px;flex:none;margin-top:10px}
+#online-join-panel.docked{transform:none;bottom:auto!important;right:auto;padding:0;background:none;box-shadow:none;clip-path:none;flex-wrap:nowrap;align-items:stretch;height:48px}#online-join-panel.docked #online-join-error{position:absolute;left:0;right:0;bottom:calc(100% + 6px);line-height:30px;text-align:center;background:var(--block);flex-basis:auto}
+.pair{display:grid;grid-template-columns:1fr 1.22fr;gap:14px}.setup .pair .vx{font-size:20px;padding-left:8px;padding-right:8px}
+@media(max-width:600px){.pair{grid-template-columns:1fr;gap:10px}.pair .vx.main{order:-1}.setup.arena .side{order:-1}.rank ul{display:none}}
+@media(max-height:680px){.setup .rank{padding:14px 20px 24px}.rank h2{margin-bottom:6px}.rank li{padding:1px 10px}.rank .live{padding-top:6px!important}}
+@media(max-height:480px){.rank ul{display:none}.pair{grid-template-columns:1fr;gap:8px}.pair .vx.main{order:-1}.slot,#online-join-panel.docked{height:42px}}

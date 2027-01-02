@@ -184,8 +184,8 @@ const wait=ms=>new Promise(r=>timers.push({at:now+ms,r}));
 function go(u,to,opt={}){
   const t=u.to;if(t&&!opt.drop&&!opt.force&&t.p.distanceTo(to.p)<.05&&Math.abs(t.q.dot(to.q))>.99999&&t.s===to.s){if(t.full!==to.full&&!u.mv)detail(u,to.full);u.to=to;return 0}
   u.to=to;detail(u,true);
-  const p=u.g.position.clone(),dist=p.distanceTo(to.p),flip=Math.abs(u.g.quaternion.dot(to.q))<.75,high=!opt.drop&&(flip||dist>110),dur=opt.dur||(opt.drop?720:Math.min(560,(high?260:200)+dist*.9));
-  u.mv={p,q:u.g.quaternion.clone(),s:u.g.scale.x,t0:now+(opt.delay||0),dur,drop:!!opt.drop,high,path:opt.path,arc:opt.arc??(flip?Math.max(44,Math.min(56,dist*.2)):Math.min(46,dist*.16)),hit:opt.hit};
+  const p=u.g.position.clone(),dist=p.distanceTo(to.p),flip=Math.abs(u.g.quaternion.dot(to.q))<.75,high=!opt.drop&&(flip||dist>110),out=!opt.drop||Math.abs(u.g.quaternion.dot(turn(-tilt,0,false)))<.999?0:p.z>200&&p.y<90?1:2,dur=opt.dur||(opt.drop?(out?860:720):Math.min(560,(high?260:200)+dist*.9));
+  u.mv={p,q:u.g.quaternion.clone(),s:u.g.scale.x,t0:now+(opt.delay||0),dur,drop:!!opt.drop,out,high,path:opt.path,arc:opt.arc??(flip?Math.max(44,Math.min(56,dist*.2)):Math.min(46,dist*.16)),hit:opt.hit};
   return(opt.delay||0)+dur;
 }
 // The put-down from the test card: wind up, hang flat over the slot, drop, bounce.
@@ -195,7 +195,9 @@ function dropY(a,b,q){const top=Math.max(a,b)+34,hang=b+58;
   if(q<.78){const v=(q-.54)/.24;return hang-(hang-b)*v*v}
   const v=(q-.78)/.22;return b+6*4*v*(1-v)*(1-v*.5)}
 function move(u){
-  const m=u.mv,q=clamp((now-m.t0)/m.dur);if(now<m.t0)return;
+  const m=u.mv;let q=clamp((now-m.t0)/m.dur);if(now<m.t0)return;
+  // played from the hand: it first slides up out of its row, in its own plane, so it cuts through no neighbour (dropped after a drag: towards you, off the others)
+  if(m.out){if(!m.p0)m.p0=m.p.clone();m.p.copy(m.p0).addScaledVector(m.out>1?spun.set(0,Math.sin(tilt),Math.cos(tilt)):spun.set(0,Math.cos(tilt),-Math.sin(tilt)),(m.out>1?62:95)*smooth(q/.34));q=clamp((q-.17)/.83)}
   if(m.path){m.path(q,u.g);if(q>=1){u.mv=null;detail(u,u.to.full)}return}
   const e=m.drop?smooth(q/.56):m.high?smooth((q-.14)/.74):smooth(q),y=u.to.p.y;
   u.g.position.lerpVectors(m.p,u.to.p,e);
@@ -423,7 +425,7 @@ const isSel=c=>selected.some(s=>s.id===c.id);
 const snap=()=>({deck:[...gameState.deck],pile:[...gameState.pile],discardOut:[...gameState.discardOut],cutBatches:[...gameState.cutBatches],winner:gameState.winner,war:gameState.war&&!gameState.winner?gameState.war.round||1:0,player:copy(gameState.player),ai:copy(gameState.ai)});
 const copy=p=>({hand:[...p.hand],faceUp:[...p.faceUp],faceDown:[...p.faceDown]});
 function show(v,opt={}){
-  const apart=opt.drop&&opt.drop.length>1&&cards.get(opt.drop[0]).g.position.z<-200?210:150; // cards played together follow each other, far enough apart to turn over
+  const apart=opt.drop&&opt.drop.length>1&&cards.get(opt.drop[0]).g.position.z<-200?210:180; // cards played together follow each other, far enough apart to turn over
   seen=v;const m=poses(v),src=copied(v.pile);let end=0,i=0;glowOn(src,opt.drop&&src?600+opt.drop.length*apart-apart:0);
   const was=id=>cards.get(id).g.position,swept=v.discardOut.map(c=>c.id).filter(id=>near2(was(id),0,58)).sort((a,b)=>was(a).y-was(b).y);
   if(swept.length){const L=swept.map(id=>cards.get(id)),ends=swept.map(id=>m.get(id));block(L,ends,90).forEach((path,i)=>{end=Math.max(end,go(L[i],ends[i],{path,dur:560,force:true}))})}
@@ -433,6 +435,8 @@ function show(v,opt={}){
   const order=[...m.keys()].filter(id=>{const a=cards.get(id).to,b=m.get(id);return!taken.includes(id)&&!swept.includes(id)&&(!a||a.p.distanceTo(b.p)>30)}).sort((a,b)=>keys0.get(a)-keys0.get(b));
   const rank=new Map(order.map((id,n)=>[id,n])),gap=opt.gap??Math.min(70,500/Math.max(1,order.length));
   for(const[id,p]of m){if(swept.includes(id)||taken.includes(id))continue;const u=cards.get(id),n=opt.drop?opt.drop.indexOf(id):-1;
+    // the hand closes up in one movement, so its cards keep their order
+    if(n<0&&u.to&&u.to.p.z>200&&p.p.z>200&&!u.mv&&u.g.position.y<110){end=Math.max(end,go(u,p,{arc:0,dur:280,delay:opt.drop?(opt.drop.length-1)*apart+220:0}));continue}
     end=Math.max(end,n>=0?go(u,p,{drop:true,delay:n*apart,hit:n===opt.drop.length-1?()=>{thud();if(opt.hit)opt.hit()}:null}):go(u,p,{delay:src&&src.id===id&&opt.drop?470+opt.drop.length*apart:rank.has(id)?rank.get(id)*gap:0,arc:opt.arc}))}
   paint();return wait(end+20);
 }
@@ -597,7 +601,7 @@ function pick(c){
 function play(){
   if(!myTurn()||!selected.length)return;
   if(choosing)return toast('toastPendingChoice');
-  const cs=[...selected],no=()=>{selected=[];groupId=null;show(snap());toast('toastInvalidPlay');ui()};
+  const cs=[...selected].sort((a,b)=>hand.indexOf(b)-hand.indexOf(a)),no=()=>{selected=[];groupId=null;show(snap());toast('toastInvalidPlay');ui()};
   if(role==='guest'){if(!cs.every(c=>c.rank===cs[0].rank)||!canPlayGroup(gameState,cs[0].rank))return no();offer({kind:'play',cardIds:cs.map(c=>c.id)},cs);return}
   act('player',()=>playGroup(gameState,'player',cs)).then(ok=>{if(!ok)no()});
 }
@@ -645,10 +649,10 @@ el.onpointermove=e=>{
   if(e.pointerId!==drag.id||!drag.c)return;
   if(!drag.on){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<9||busy||choosing||gameState.winner)return;
     const inHand=has(gameState.player.hand,drag.c),up=myTurn()&&getActiveZoneCards(gameState.player).zone==='faceUp'&&has(gameState.player.faceUp,drag.c);if(!inHand&&!up)return;
-    drag.on=true;drag.cs=isSel(drag.c)?[...selected]:[drag.c];
+    drag.on=true;drag.cs=isSel(drag.c)?[...selected].sort((a,b)=>hand.indexOf(a)-hand.indexOf(b)):[drag.c];
     plane.setFromNormalAndCoplanarPoint(C.getWorldDirection(new V3()).negate(),new V3(0,70,150));}
   aim(e);if(!ray.ray.intersectPlane(plane,spot))return;
-  drag.cs.forEach((c,i)=>{const u=cards.get(c.id);u.mv=null;u.to={p:spot.clone().add(new V3(i*22-(drag.cs.length-1)*11,i*3,0)),q:turn(-tilt,0,false),s:1,full:true};detail(u,true);u.g.position.copy(u.to.p);u.g.quaternion.copy(u.to.q)});dirty=true;
+  drag.cs.forEach((c,i)=>{const u=cards.get(c.id);u.mv=null;u.to={p:spot.clone().add(new V3(i*26-(drag.cs.length-1)*13,i*5*Math.sin(tilt),i*5*Math.cos(tilt))),q:turn(-tilt,0,false),s:1,full:true};detail(u,true);u.g.position.copy(u.to.p);u.g.quaternion.copy(u.to.q)});dirty=true;
 };
 el.onpointerup=e=>{
   if(!playing){drag=null;return}if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;if(!d.c)return;
@@ -805,7 +809,7 @@ function tick(n){
   const raw=n-before,dt=Math.min(100,raw),mine=even(raw);before=now=n;if(drew){drew=false;pace(raw)}for(let i=timers.length-1;i>=0;i--)if(timers[i].at<=now)timers.splice(i,1)[0].r();
   for(const u of cards.values())if(u.mv){move(u);dirty=shade=true}
   for(let i=fx.length-1;i>=0;i--){dirty=true;if(!fx[i]())fx.splice(i,1)}
-  burn();shine();turnLight();runClock();runBells();if(places.tick(n,still,(1-gloomNow)*(1-hush),playing&&seen&&seen.ai.hand.length?Math.min(40,seen.ai.hand.length>1?HX*1.25/(seen.ai.hand.length-1):0)*(seen.ai.hand.length-1)/2+29:null,tired?45:30,near<1))dirty=shade=true; // smoother hands where the device keeps up
+  burn();shine();turnLight();runClock();runBells();if(places.tick(n,still,(1-gloomNow)*(1-hush),playing&&seen&&(seen.winner||seen.ai.hand.length||seen.ai.faceUp.length||seen.ai.faceDown.length)?seen.ai.hand.length<1?60:Math.min(40,seen.ai.hand.length>1?HX*1.25/(seen.ai.hand.length-1):0)*(seen.ai.hand.length-1)/2+29:null,tired?45:30,near<1))dirty=shade=true; // smoother hands where the device keeps up
 
   if(gloomNow!==gloomTo){gloomNow=still||Math.abs(gloomTo-gloomNow)<.02?gloomTo:gloomNow+(gloomTo-gloomNow)*Math.min(1,dt/120);look();dirty=true}
   if(Blocks.more)dirty=true;

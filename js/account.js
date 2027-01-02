@@ -366,6 +366,27 @@
     return row ? { pseudo: row.profiles ? row.profiles.pseudo : '?', tours: row.tours } : null;
   }
 
+  // Classement du 1v1 classe, par Elo. Tout le monde commence a 1000 : un
+  // joueur a 1000 pile n'a (sauf hasard) jamais joue en classe, donc on ne
+  // l'affiche pas. Meme classement "dense" que fetchModeLeaderboard.
+  async function fetchRankedLeaderboard(limit){
+    await init();
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('pseudo, elo')
+      .neq('elo', 1000)
+      .order('elo', { ascending: false })
+      .order('pseudo', { ascending: true })
+      .limit(limit || 10);
+    if(error){ console.warn('[DaniszAccount] ranked leaderboard fetch failed', error); return []; }
+    const rows = [];
+    for(const row of data){
+      const last = rows[rows.length-1];
+      rows.push({ pseudo: row.pseudo, elo: row.elo, rank: !last ? 1 : (last.elo === row.elo ? last.rank : last.rank+1) });
+    }
+    return rows;
+  }
+
   // Medailles du joueur CONNECTE sur les 4 classements par difficulte
   // (podium = top 3, un classement par mode) -- affiche dans son panneau
   // "Tes meilleurs scores". Reutilise fetchModeLeaderboard(mode, 3) tel
@@ -431,6 +452,6 @@
   // mais etat memoire separe).
   async function getClient(){ await init(); return supabase; }
 
-  window.DaniszAccount = { signUp, signIn, signOut, deleteAccount, setPseudo, reportAiMatch, refreshProfile, purchaseBanner, equipBanner, purchaseCardDeck, equipCardDeck, purchaseBackground, equipBackground, fetchMyTopScores, fetchLowScore, fetchModeLeaderboard, fetchMyOnlineHistory, fetchMyMedals, hasAccount, getState, onChange, getClient };
+  window.DaniszAccount = { signUp, signIn, signOut, deleteAccount, setPseudo, reportAiMatch, refreshProfile, purchaseBanner, equipBanner, purchaseCardDeck, equipCardDeck, purchaseBackground, equipBackground, fetchMyTopScores, fetchRankedLeaderboard, fetchLowScore, fetchModeLeaderboard, fetchMyOnlineHistory, fetchMyMedals, hasAccount, getState, onChange, getClient };
   init().catch(e=>console.error('[DaniszAccount] init failed', e));
 })();

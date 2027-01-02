@@ -12,8 +12,14 @@ function btn(id,label,fn,o={}){clickers.set(id,fn);return`<button type="button" 
 const back=fn=>btn('back','←',fn,{cls:'back blue',aria:t('btnBackToMode')});
 function put(html,shade){
   document.documentElement.lang=lang;screen.className='';Table.gloom(shade?.45:0);if(html===shown)return;shown=html;
-  const f=document.activeElement?.dataset?.go;screen.innerHTML=html;if(f)screen.querySelector(`[data-go="${f}"]`)?.focus();Blocks.stir();
+  const f=document.activeElement?.dataset?.go;screen.innerHTML=html;if(f)screen.querySelector(`[data-go="${f}"]`)?.focus();Blocks.stir();dock();setTimeout(dock);
 }
+// The code field is a page element of its own, so that typing survives a redraw. On the ranked screen it lies over its place in the panel.
+function dock(){
+  const p=document.getElementById('online-join-panel'),s=screen.querySelector('.slot');p.classList.toggle('docked',!!s);if(!s){p.style.cssText='';return}
+  const r=s.getBoundingClientRect();p.style.cssText=`left:${r.left}px;top:${r.top}px;width:${r.width}px`;
+}
+addEventListener('resize',()=>requestAnimationFrame(dock));screen.addEventListener('scroll',dock,true);document.fonts&&document.fonts.ready.then(dock);
 screen.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b||b.disabled)return;const fn=clickers.get(b.dataset.go);if(fn){sfxClick();fn()}});
 
 const LABEL={easy:'diffEasy',normal:'diffNormal',hard:'diffHard',nightmare:'diffNightmare'},S={};
@@ -53,7 +59,8 @@ S.confirm={
 };
 S['online-lobby']={
   create(data){
-    Object.assign(this,{ranked:!!(data&&data.ranked),mode:'choice',error:'',lobbyId:null,code:null,online:null,waiting:null});
+    Object.assign(this,{ranked:!!(data&&data.ranked),mode:'choice',error:'',lobbyId:null,code:null,online:null,waiting:null,rows:null});
+    if(this.ranked&&acc()&&acc().fetchRankedLeaderboard)acc().fetchRankedLeaderboard(10).catch(()=>[]).then(rows=>{if(!this.scene.isActive())return;this.rows=rows||[];this.render()});
     window.__onlineLobbyModeChange&&window.__onlineLobbyModeChange(acc()&&acc().hasAccount()?'choice':null);
     if(window.DaniszOnline){
       DaniszOnline.joinPresence(n=>{this.online=n;if(this.scene.isActive())this.render()});
@@ -88,15 +95,25 @@ S['online-lobby']={
       if(r.error){if(errorEl)errorEl.textContent=t(r.error==='notFound'?'onlineErrorNotFound':r.error==='ownLobby'?'onlineErrorOwnLobby':'accountErrorUnknown');return}
       if(errorEl)errorEl.textContent='';this.lobbyId=r.lobbyId;this.ranked=r.ranked;this.matched('guest')});
   },
+  board(){
+    if(!this.ranked)return'';const me=prof(),rows=this.rows;
+    return`<section class="block"><h2>🏆 ${esc(t('confirmLeaderboardTitle'))}</h2>${!rows?`<p>${esc(t('leaderboardLoading'))}</p>`:!rows.length?`<p>${esc(t('leaderboardEmpty'))}</p>`
+      :`<table class="ranks"><tr><th></th><th>${esc(t('leaderboardColPseudo'))}</th><th>Elo</th></tr>${rows.map(r=>{const e=eloTier(r.elo);return`<tr${me&&me.pseudo===r.pseudo?' class="me"':''}><td>${['🥇','🥈','🥉'][r.rank-1]||esc(r.rank)}</td><td>${esc(r.pseudo)}</td><td style="color:${e.color}">${e.emoji} ${esc(r.elo)}</td></tr>`}).join('')}</table>`}</section>`},
   render(){
     const top=back(()=>{this.stop();game.scene.start('menu')})+`<h1 data-vt="ice">${esc(t(this.ranked?'menuRanked':'onlineLobbyTitle'))}</h1>`;
-    if(!(acc()&&acc().hasAccount()))return put(top+`<div class="block"><p>${esc(t('onlineNeedsAccountMsg'))}</p></div>`);
+    if(!(acc()&&acc().hasAccount()))return put(top+`<div class="block"><p>${esc(t('onlineNeedsAccountMsg'))}</p></div>`+this.board());
     let info='',body='';const me=prof();
     if(this.mode!=='matched'){
       if(this.online!==null&&this.waiting!==null)info+=`<p>${esc(t('onlineStatsLine',{online:this.online,queue:this.waiting}))}</p>`;
       if(this.ranked&&me){const e=eloTier(me.elo);info+=`<p style="color:${e.color}">${e.emoji} ${esc(t(e.key))} · ${esc(t('accountEloLabel',{elo:me.elo}))}</p>`}
     }
     const cancel=()=>btn('cancel',t('btnCancel'),()=>this.cancel(),{cls:'blue'});
+    if(this.mode==='choice'&&this.ranked&&me){ // laid out like the screen before a match against the AI
+      const mine=eloTier(me.elo);
+      return put(top+`<div class="setup arena">${this.board()}<div class="side"><section class="block rank"><h2>${mine.emoji} ${esc(t(mine.key))}<b style="color:${mine.color}">${esc(me.elo)}</b></h2>
+        <ul>${ELO_TIERS.map((e,i)=>`<li${e===mine?' class="on"':''} style="--c:${e.color}">${e.emoji} <span>${esc(t(e.key))}</span><i>${i?ELO_TIERS[i-1].max+1+(e.max===Infinity?'+':''):'0'}</i></li>`).reverse().join('')}</ul>
+        ${this.online!==null&&this.waiting!==null?`<p class="live">${esc(t('onlineStatsLine',{online:this.online,queue:this.waiting}))}</p>`:''}<div class="slot"></div>${this.error?`<p class="err">${esc(this.error)}</p>`:''}</section>
+        <div class="pair">${btn('invite',t('onlineCreateBtn'),()=>this.invite())}${btn('queue',t('onlineQueueBtn'),()=>this.queue(),{cls:'main'})}</div></div></div>`,true)}
     if(this.mode==='choice')body=`<div class="lobby">${btn('queue',t('onlineQueueBtn'),()=>this.queue(),{cls:'main'})}${btn('invite',t('onlineCreateBtn'),()=>this.invite())}</div>${this.error?`<p class="err">${esc(this.error)}</p>`:''}<div class="room"></div>`;
     else if(this.mode==='searching')body=`<p>${esc(t('onlineSearching'))}</p>${cancel()}`;
     else if(this.mode==='waiting-invite')body=`<div class="block" style="text-align:center"><p>${esc(t('onlineWaitingTitle'))}</p><p>${esc(t('onlineYourCode'))}</p><p class="code">${esc(this.code)}</p></div>${cancel()}`;
