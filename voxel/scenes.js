@@ -41,6 +41,13 @@ S.difficulty={
   create(){this.render()},
   render(){put(back(()=>game.scene.start('menu'))+`<h1 data-vt="ice">${esc(t('diffTitle'))}</h1><div class="grid">${Object.entries(LABEL).map(([k,l])=>btn(k,t(l),()=>{difficulty=k;game.scene.start('confirm')},{sub:t(l+'Sub')})).join('')}</div>`)}
 };
+// Players by their quickest win, in turns; the slowest win of all closes the list.
+function turns(rows,slow){
+    const me=prof();
+    const low=slow&&slow.tours>rows[0].tours?slow:null; // the longest win of all, just for fun
+    const groups=[];for(const r of rows){const l=groups[groups.length-1];if(l&&l.rank===r.rank)l.names.push(r.pseudo);else groups.push({rank:r.rank,tours:r.tours,names:[r.pseudo]})}
+    return`<div class="scroll"><table class="ranks"><tr><th></th><th>${esc(t('leaderboardColPseudo'))}</th><th>${esc(t('leaderboardColTurns'))}</th></tr>${groups.map(g=>`<tr${me&&g.names.includes(me.pseudo)?' class="me"':''}><td>${['🥇','🥈','🥉'][g.rank-1]||esc(g.rank)}</td><td>${esc(g.names.join(` ${t('leaderboardTieJoiner')} `))}</td><td>${esc(g.tours)}</td></tr>`).join('')}${low?`<tr class="low"><td>🐌</td><td><small>${esc(t('leaderboardLow'))}</small>${esc(low.pseudo)}</td><td>${esc(low.tours)}</td></tr>`:''}</table></div>`;
+}
 S.confirm={
   create(){
     this.rows=acc()?null:[];this.low=null;this.render();const d=difficulty;
@@ -49,9 +56,7 @@ S.confirm={
   },
   board(){
     if(!this.rows)return`<p>${esc(t('leaderboardLoading'))}</p>`;if(!this.rows.length)return`<p>${esc(t('leaderboardEmpty'))}</p>`;
-    const low=this.low&&this.low.tours>this.rows[0].tours?this.low:null; // the longest win of all, just for fun
-    const groups=[];for(const r of this.rows){const l=groups[groups.length-1];if(l&&l.rank===r.rank)l.names.push(r.pseudo);else groups.push({rank:r.rank,tours:r.tours,names:[r.pseudo]})}
-    return`<table class="ranks"><tr><th></th><th>${esc(t('leaderboardColPseudo'))}</th><th>${esc(t('leaderboardColTurns'))}</th></tr>${groups.map(g=>`<tr><td>${['🥇','🥈','🥉'][g.rank-1]||esc(g.rank)}</td><td>${esc(g.names.join(` ${t('leaderboardTieJoiner')} `))}</td><td>${esc(g.tours)}</td></tr>`).join('')}${low?`<tr class="low"><td>🐌</td><td><small>${esc(t('leaderboardLow'))}</small>${esc(low.pseudo)}</td><td>${esc(low.tours)}</td></tr>`:''}</table>`
+    return turns(this.rows,this.low)
       +(acc()&&acc().hasAccount()?'':`<p style="margin-top:12px;text-align:center;color:#aebbe6">${esc(t('leaderboardGuestMsg'))}</p>`);
   },
   render(){put(back(()=>game.scene.start('difficulty'))+`<h1 data-vt="ice">${esc(t(LABEL[difficulty]))}</h1><div class="setup"><section class="block"><h2>🏆 ${esc(t('confirmLeaderboardTitle'))}</h2>${this.board()}</section>
@@ -59,8 +64,9 @@ S.confirm={
 };
 S['online-lobby']={
   create(data){
-    Object.assign(this,{ranked:!!(data&&data.ranked),mode:'choice',error:'',lobbyId:null,code:null,online:null,waiting:null,rows:null});
+    Object.assign(this,{ranked:!!(data&&data.ranked),mode:'choice',error:'',lobbyId:null,code:null,online:null,waiting:null,rows:null,turns:undefined});
     if(this.ranked&&acc()&&acc().fetchRankedLeaderboard)acc().fetchRankedLeaderboard(10).catch(()=>[]).then(rows=>{if(!this.scene.isActive())return;this.rows=rows||[];this.render()});
+    if(this.ranked&&acc()&&acc().fetchRankedTurns)acc().fetchRankedTurns(10).catch(()=>null).then(d=>{if(!this.scene.isActive())return;this.turns=d;this.render()});else this.turns=null;
     window.__onlineLobbyModeChange&&window.__onlineLobbyModeChange(acc()&&acc().hasAccount()?'choice':null);
     if(window.DaniszOnline){
       DaniszOnline.joinPresence(n=>{this.online=n;if(this.scene.isActive())this.render()});
@@ -96,9 +102,11 @@ S['online-lobby']={
       if(errorEl)errorEl.textContent='';this.lobbyId=r.lobbyId;this.ranked=r.ranked;this.matched('guest')});
   },
   board(){
-    if(!this.ranked)return'';const me=prof(),rows=this.rows;
-    return`<section class="block"><h2>🏆 ${esc(t('confirmLeaderboardTitle'))}</h2>${!rows?`<p>${esc(t('leaderboardLoading'))}</p>`:!rows.length?`<p>${esc(t('leaderboardEmpty'))}</p>`
-      :`<table class="ranks"><tr><th></th><th>${esc(t('leaderboardColPseudo'))}</th><th>Elo</th></tr>${rows.map(r=>{const e=eloTier(r.elo);return`<tr${me&&me.pseudo===r.pseudo?' class="me"':''}><td>${['🥇','🥈','🥉'][r.rank-1]||esc(r.rank)}</td><td>${esc(r.pseudo)}</td><td style="color:${e.color}">${e.emoji} ${esc(r.elo)}</td></tr>`}).join('')}</table>`}</section>`},
+    if(!this.ranked)return'';const me=prof(),rows=this.turns?this.turns.rows:this.turns===null?this.rows:null; // without the server's list of turns: the ranking by Elo
+    return`<section class="block"><h2>🏆 ${esc(t('confirmLeaderboardTitle'))}</h2>${this.turns&&rows.length?turns(rows,this.turns.low):!rows?`<p>${esc(t('leaderboardLoading'))}</p>`:!rows.length?`<p>${esc(t('leaderboardEmpty'))}</p>`
+      :`<div class="scroll"><table class="ranks"><tr><th></th><th>${esc(t('leaderboardColPseudo'))}</th><th>Elo</th></tr>${rows.map(r=>{const e=eloTier(r.elo);return`<tr${me&&me.pseudo===r.pseudo?' class="me"':''}><td>${['🥇','🥈','🥉'][r.rank-1]||esc(r.rank)}</td><td>${esc(r.pseudo)}</td><td style="color:${e.color}">${e.emoji} ${esc(r.elo)}</td></tr>`}).join('')}</table></div>`}</section>`},
+  // the three best by Elo, each on a step with their name on their own banner
+  podium(){const L=this.rows||[];return`<div class="podium">${[1,0,2].map(i=>{const p=L[i],e=p&&eloTier(p.elo);return`<div class="p${i+1}">${p?`<span data-wear="${esc(p.banner||'')}">${esc(p.pseudo)}</span>`:'<span>?</span>'}<b>${['🥇','🥈','🥉'][p?Math.min(p.rank,3)-1:i]}<small${p?` style="color:${e.color}"`:''}>${p?esc(p.elo):'-'}</small></b></div>`}).join('')}</div>`},
   render(){
     const top=back(()=>{this.stop();game.scene.start('menu')})+`<h1 data-vt="ice">${esc(t(this.ranked?'menuRanked':'onlineLobbyTitle'))}</h1>`;
     if(!(acc()&&acc().hasAccount()))return put(top+`<div class="block"><p>${esc(t('onlineNeedsAccountMsg'))}</p></div>`+this.board());
@@ -110,10 +118,10 @@ S['online-lobby']={
     const cancel=()=>btn('cancel',t('btnCancel'),()=>this.cancel(),{cls:'blue'});
     if(this.mode==='choice'&&this.ranked&&me){ // laid out like the screen before a match against the AI
       const mine=eloTier(me.elo);
-      return put(top+`<div class="setup arena">${this.board()}<div class="side"><section class="block rank"><h2>${mine.emoji} ${esc(t(mine.key))}<b style="color:${mine.color}">${esc(me.elo)}</b></h2>
-        <ul>${ELO_TIERS.map((e,i)=>`<li${e===mine?' class="on"':''} style="--c:${e.color}">${e.emoji} <span>${esc(t(e.key))}</span><i>${i?ELO_TIERS[i-1].max+1+(e.max===Infinity?'+':''):'0'}</i></li>`).reverse().join('')}</ul>
+      put(top+`<div class="setup arena">${this.board()}<div class="side"><section class="block rank"><h2>${mine.emoji} ${esc(t(mine.key))}<b style="color:${mine.color}">${esc(me.elo)}</b></h2>
+        ${this.podium()}
         ${this.online!==null&&this.waiting!==null?`<p class="live">${esc(t('onlineStatsLine',{online:this.online,queue:this.waiting}))}</p>`:''}<div class="slot"></div>${this.error?`<p class="err">${esc(this.error)}</p>`:''}</section>
-        <div class="pair">${btn('invite',t('onlineCreateBtn'),()=>this.invite())}${btn('queue',t('onlineQueueBtn'),()=>this.queue(),{cls:'main'})}</div></div></div>`,true)}
+        <div class="pair">${btn('invite',t('onlineCreateBtn'),()=>this.invite())}${btn('queue',t('onlineQueueBtn'),()=>this.queue(),{cls:'main'})}</div></div></div>`,true);for(const e of screen.querySelectorAll('.podium [data-wear]')){Wares.wear(e,e.dataset.wear,undefined,true);const r=document.createRange();r.selectNodeContents(e);for(let n=22;n>10&&(e.style.fontSize=n+'px',r.getBoundingClientRect().width>e.clientWidth-5);n--);}return}
     if(this.mode==='choice')body=`<div class="lobby">${btn('queue',t('onlineQueueBtn'),()=>this.queue(),{cls:'main'})}${btn('invite',t('onlineCreateBtn'),()=>this.invite())}</div>${this.error?`<p class="err">${esc(this.error)}</p>`:''}<div class="room"></div>`;
     else if(this.mode==='searching')body=`<p>${esc(t('onlineSearching'))}</p>${cancel()}`;
     else if(this.mode==='waiting-invite')body=`<div class="block" style="text-align:center"><p>${esc(t('onlineWaitingTitle'))}</p><p>${esc(t('onlineYourCode'))}</p><p class="code">${esc(this.code)}</p></div>${cancel()}`;

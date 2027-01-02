@@ -373,7 +373,7 @@
     await init();
     const { data, error } = await supabase
       .from('profiles')
-      .select('pseudo, elo')
+      .select('pseudo, elo, equipped_banner')
       .neq('elo', 1000)
       .order('elo', { ascending: false })
       .order('pseudo', { ascending: true })
@@ -382,9 +382,27 @@
     const rows = [];
     for(const row of data){
       const last = rows[rows.length-1];
-      rows.push({ pseudo: row.pseudo, elo: row.elo, rank: !last ? 1 : (last.elo === row.elo ? last.rank : last.rank+1) });
+      rows.push({ pseudo: row.pseudo, elo: row.elo, banner: row.equipped_banner, rank: !last ? 1 : (last.elo === row.elo ? last.rank : last.rank+1) });
     }
     return rows;
+  }
+
+  // Classement par tours du 1v1 classe : { rows, low }, memes regles que les
+  // classements par difficulte. null tant que la fonction SQL
+  // ranked_turns_leaderboard (schema_online.sql) n'est pas installee.
+  async function fetchRankedTurns(limit){
+    await init();
+    const { data, error } = await supabase.rpc('ranked_turns_leaderboard');
+    if(error){ console.warn('[DaniszAccount] ranked turns fetch failed', error); return null; }
+    const rows = [];
+    let low = null;
+    for(const row of data || []){
+      const last = rows[rows.length-1];
+      const rank = !last ? 1 : (last.tours === row.best ? last.rank : last.rank+1);
+      if(!low || row.worst > low.tours) low = { pseudo: row.pseudo, tours: row.worst };
+      if(rows.length < (limit || 10) || rank === last.rank) rows.push({ pseudo: row.pseudo, tours: row.best, rank });
+    }
+    return { rows, low };
   }
 
   // Medailles du joueur CONNECTE sur les 4 classements par difficulte
@@ -452,6 +470,6 @@
   // mais etat memoire separe).
   async function getClient(){ await init(); return supabase; }
 
-  window.DaniszAccount = { signUp, signIn, signOut, deleteAccount, setPseudo, reportAiMatch, refreshProfile, purchaseBanner, equipBanner, purchaseCardDeck, equipCardDeck, purchaseBackground, equipBackground, fetchMyTopScores, fetchRankedLeaderboard, fetchLowScore, fetchModeLeaderboard, fetchMyOnlineHistory, fetchMyMedals, hasAccount, getState, onChange, getClient };
+  window.DaniszAccount = { signUp, signIn, signOut, deleteAccount, setPseudo, reportAiMatch, refreshProfile, purchaseBanner, equipBanner, purchaseCardDeck, equipCardDeck, purchaseBackground, equipBackground, fetchMyTopScores, fetchRankedLeaderboard, fetchRankedTurns, fetchLowScore, fetchModeLeaderboard, fetchMyOnlineHistory, fetchMyMedals, hasAccount, getState, onChange, getClient };
   init().catch(e=>console.error('[DaniszAccount] init failed', e));
 })();

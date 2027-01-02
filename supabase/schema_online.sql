@@ -709,3 +709,31 @@ $$;
 
 revoke all on function public.report_online_match(uuid, boolean, integer) from public;
 grant execute on function public.report_online_match(uuid, boolean, integer) to authenticated;
+
+
+/* =========================================================
+   Classement par tours du 1v1 classe (ecran "1v1 classe").
+   online_matches n'est lisible que par les deux joueurs de chaque partie
+   (RLS) : cette fonction ne renvoie que le pseudo et, par joueur, sa
+   victoire classee la plus rapide et la plus longue (le "low score"). Ni
+   adversaire, ni date, ni detail de partie. Lecture seule.
+   A coller dans Supabase > SQL Editor ; peut etre relance sans risque.
+   ========================================================= */
+create or replace function public.ranked_turns_leaderboard()
+returns table(pseudo text, best integer, worst integer)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select p.pseudo, min(m.tours)::integer, max(m.tours)::integer
+  from public.online_matches m
+  join public.profiles p on p.id = m.winner
+  where m.ranked
+  group by p.id, p.pseudo
+  order by 2 asc, 1 asc
+  limit 100;
+$$;
+
+revoke all on function public.ranked_turns_leaderboard() from public;
+grant execute on function public.ranked_turns_leaderboard() to anon, authenticated;
