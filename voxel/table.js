@@ -358,7 +358,7 @@ const sand=new THREE.InstancedMesh(box,new THREE.MeshBasicMaterial(),12),pane=ne
   for(const d of[-1,1])BULB.forEach((b,i)=>{const m=new THREE.Mesh(box,pane);m.scale.set(b+2,STEP,b+2);m.position.y=d*(26.6-(i+.5)*STEP);glassG.add(m)});
   sand.frustumCulled=false;sand.setColorAt(0,k.set('#fff'))}
 const VOL=BULB.reduce((a,b)=>a+b*b,0);
-let clock=null,sandAt=-1,lastTick=0,glassZ=0,glassFrom=0,flipT=-1e9;
+let clock=null,placed=false,sandAt=-1,lastTick=0,glassZ=0,glassFrom=0,flipT=-1e9;
 // Sand left in the top, from 1 to 0. The top empties from above, the bottom fills from below.
 function pour(f,run){
   const c=f<1/6?'#d95763':'#f0c060';let n=0;const put=(y,w,h)=>{if(h<.05)return;o.position.set(0,y,0);o.scale.set(w,h,w);o.updateMatrix();sand.setMatrixAt(n,o.matrix);sand.setColorAt(n++,k.set(c))};
@@ -371,7 +371,7 @@ function startClock(){
   clock=null;if(!timed()||gameState.winner||!gameState.turn)return;const who=gameState.turn;if(!role&&who==='ai')return;
   // The host also watches over a guest who has gone away, a few seconds later so a last-second move still counts.
   clock={who,end:now+TURN,fire:now+TURN+(who==='ai'?4000:0)};lastTick=10;sandAt=-1;
-  glassZ=Z[who==='player'?'me':'ai']-10;glassFrom=turnG.position.z||glassZ;flipT=now;
+  glassZ=Z[who==='player'?'me':'ai']-10;glassFrom=placed?turnG.position.z:glassZ;flipT=now;placed=true; // until the first turn it has no place on the table, so it stays hidden
 }
 // The time is up: the lowest normal card that fits is played, or the pile is taken.
 function forced(who){
@@ -390,7 +390,7 @@ function timeUp(){
   act('player',()=>m.kind==='play'?playGroup(gameState,'player',[c]):m.kind==='faceDown'?tryFaceDownCard(gameState,'player',c):forceTakePile(gameState,'player',m.kind==='takeFaceUp'?c:undefined));
 }
 function runClock(){
-  const on=timed()&&!gameState.winner&&!!gameState.turn;if(glassG.visible!==on){glassG.visible=on;dirty=shade=true}
+  const on=placed&&timed()&&!gameState.winner&&!!gameState.turn;if(glassG.visible!==on){glassG.visible=on;dirty=shade=true}
   const e=$('nClock');if(!on||!clock){if(!e.hidden){e.hidden=true;dirty=true}if(!on)clock=null;return}
   const left=Math.max(0,clock.end-now),sec=Math.ceil(left/1000),x=-(HX-(P?13:36)),q=clamp((now-flipT)/620);
   if(turnG.userData.q!==q||turnG.position.x!==x){turnG.userData.q=q;turnG.position.set(x,(P?30:38)+(still?0:Math.sin(Math.PI*q)*26),glassFrom+(glassZ-glassFrom)*(still?1:smooth(q)));glassG.rotation.z=still?0:Math.PI*(1-smooth(q));turnG.scale.setScalar(P?.7:1.1);turnG.rotation.x=-tilt*.85; // it leans back, so you see it from the front
@@ -615,11 +615,33 @@ const ray=new THREE.Raycaster(),pt=new THREE.Vector2();
 function aim(e){pt.set(e.clientX/VW*2-1,1-e.clientY/VH*2);ray.setFromCamera(pt,C)}
 function under(e){aim(e);const list=[...gameState.player.hand,...gameState.player.faceUp,...gameState.player.faceDown,...gameState.pile.slice(-1)].map(c=>cards.get(c.id).body);
   const h=ray.intersectObjects(list)[0];if(!h)return null;const id=h.object.userData.u.id;return[...gameState.player.hand,...gameState.player.faceUp,...gameState.player.faceDown,...gameState.pile].find(c=>c.id===id)}
+/* ---------- A bell on the table, to ring when the other one takes their time ---------- */
+// Yours is always there. Online the other player has one too, and each hears the other's.
+const bells=[1,-1].map(d=>{
+  const g=new THREE.Group(),knob=new THREE.Group(),w=[],round=(r,y,h,c)=>{const u=3,n=Math.round(r/u);for(let j=-n;j<n;j++){const a=Math.round(Math.sqrt(Math.max(0,r*r-((j+.5)*u)**2))/u)*u;if(a>0)w.push({x:0,y:y+h/2,z:(j+.5)*u,w:a*2,h,d:u,c})}};
+  round(27,0,5,'#2b211d');round(24,5,2,'#70413a');[[20,4,'#8f6a2a'],[19,4,'#b98530'],[17,4,'#cf9838'],[14,3,'#e0ac48'],[9,3,'#eec062']].reduce((y,[r,h,c])=>(round(r,y,h,c),y+h),7);
+  knob.add(build([{x:0,y:28,z:0,w:5,h:6,d:5,c:'#5d4a26'},{x:0,y:33,z:0,w:13,h:4,d:13,c:'#2b211d'},{x:0,y:35.5,z:0,w:9,h:2,d:9,c:'#fff3d8'}],true));
+  g.add(build(w,true),knob);g.visible=false;S.add(g);return{g,knob,d,at:-1e9,box:new THREE.Box3()}});
+let rungAt=-1e9;
+function ding(b){
+  b.at=now;const mine=b.d>0,f=mine?2093:1760,v=mine?.075:.06;try{sfxTone(f,.5,'sine',0,v);sfxTone(f*2.76,.16,'sine',0,v*.35);sfxTone(f*5.4,.05,'sine',0,v*.2)}catch(e){}
+}
+// However fast someone clicks, only a few rings a second travel to the other player.
+function ringMine(){ding(bells[0]);if(role&&net&&now-rungAt>180){rungAt=now;DaniszOnline.sendBell()}}
+function ringTheirs(){if(playing&&now-bells[1].at>120)ding(bells[1])}
+function runBells(){
+  for(const b of bells){const on=playing&&(b.d>0||!!role),x=HX-(P?25:46),z=b.d>0?(P?146:150):(P?-146:-152),s=P?.72:1;
+    if(b.g.visible!==on){b.g.visible=on;dirty=shade=true}if(!on)continue;
+    const q=(now-b.at)/420,move=q<1;if(!move&&!b.moving&&b.x===x)continue;
+    const a=move?1-q:0;b.moving=move;b.x=x;b.g.position.set(x,1+(still?0:a*a*Math.abs(Math.sin(q*9))*(b.d>0?5:12)),z);b.g.rotation.z=still?0:Math.sin(q*26)*.13*a*a;b.g.scale.setScalar(s);b.knob.position.y=move&&q<.25?-3.5:0;
+    b.box.min.set(x-27*s,0,z-27*s);b.box.max.set(x+27*s,36*s,z+27*s);dirty=shade=true}
+}
+const onBell=e=>{if(!playing)return false;aim(e);return ray.ray.intersectsBox(bells[0].box)};
 let drag=null;const plane=new THREE.Plane(),spot=new V3();
 const onSpeaker=e=>{const b=places.speaker;if(!b)return false;aim(e);return ray.ray.intersectsBox(b)};
-el.onpointerdown=e=>{if(drag)return;if(!(playing&&under(e))&&onSpeaker(e)){sfxClick();Music.flip();dirty=true;return}if(!playing)return;keys=false;const c=under(e);drag={id:e.pointerId,c,x:e.clientX,y:e.clientY,on:false};el.setPointerCapture(e.pointerId)};
+el.onpointerdown=e=>{if(drag)return;if(playing&&!under(e)&&onBell(e)){ringMine();return}if(!(playing&&under(e))&&onSpeaker(e)){sfxClick();Music.flip();dirty=true;return}if(!playing)return;keys=false;const c=under(e);drag={id:e.pointerId,c,x:e.clientX,y:e.clientY,on:false};el.setPointerCapture(e.pointerId)};
 el.onpointermove=e=>{
-  if(!drag){if(e.pointerType==='mouse'&&playing){const c=under(e);el.style.cursor=c&&!busy||!c&&onSpeaker(e)?'pointer':''}else if(!drag&&e.pointerType==='mouse')el.style.cursor=onSpeaker(e)?'pointer':'';return}
+  if(!drag){if(e.pointerType==='mouse'&&playing){const c=under(e);el.style.cursor=c&&!busy||!c&&(onBell(e)||onSpeaker(e))?'pointer':''}else if(!drag&&e.pointerType==='mouse')el.style.cursor=onSpeaker(e)?'pointer':'';return}
   if(e.pointerId!==drag.id||!drag.c)return;
   if(!drag.on){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<9||busy||choosing||gameState.winner)return;
     const inHand=has(gameState.player.hand,drag.c),up=myTurn()&&getActiveZoneCards(gameState.player).zone==='faceUp'&&has(gameState.player.faceUp,drag.c);if(!inHand&&!up)return;
@@ -645,7 +667,7 @@ el.onpointercancel=()=>{const d=drag;drag=null;if(d&&d.on&&playing)show(snap())}
 el.onkeydown=e=>{
   if(!playing||!game.input.enabled)return;const z=getActiveZoneCards(gameState.player),list=choosing||z.zone!=='hand'?[...z.cards].sort((a,b)=>a.slot-b.slot):hand,K=e.key.toLowerCase();
   if(K==='arrowleft'||K==='arrowright'){keys=true;cur=(cur+(K==='arrowleft'?-1:1)+list.length)%Math.max(1,list.length);if(z.zone==='hand')show(snap());const c=list[cur];if(c){note=z.zone==='faceDown'?String(cur+1):c.rank;noteUntil=now+1500;ui()}}
-  else if(K==='enter'||K===' '){if(list[cur])pick(list[cur])}else if(K==='p')play();else if(K==='t')take();else return;
+  else if(K==='enter'||K===' '){if(list[cur])pick(list[cur])}else if(K==='p')play();else if(K==='b'){if(!e.repeat)ringMine()}else if(K==='t')take();else return;
   e.preventDefault();
 };
 
@@ -734,14 +756,14 @@ async function enter(match){
   role=match?match.role:null;net=match?{lobbyId:match.lobbyId,ranked:!!match.ranked,name:match.opponentPseudo||null,elo:match.opponentElo,banner:match.opponentBanner||null,started:false}:null;
   sending=0;optimistic=null;queue=[];nextMove=null;selected=[];busy=true;seen=null;hand=[];cur=0;keys=false;
   gameState=role==='guest'?createEmptyOnlineState():createGame();
-  playing=true;showing=false;hud.hidden=false;nearTo=1;if(still)near=1;el.tabIndex=0;ui();
+  clock=null;placed=false;playing=true;showing=false;hud.hidden=false;nearTo=1;if(still)near=1;el.tabIndex=0;ui();
   // both players see the same deck, chosen as in the game
   await loadDeck(match?(role==='host'?pickShared(match.lobbyId,'deck',mine,match.opponentCardDeck):pickShared(match.lobbyId,'deck',match.opponentCardDeck,mine)):mine);
   if(id!==run)return;
   if(role==='host'){
-    let ready=false;const g=net;DaniszOnline.joinGameChannel(net.lobbyId,{onReady:()=>{if(net!==g)return;if(ready&&gameState.turnCount)return;ready=true;send(null)},onMove:m=>{if(net===g)remote(m)}});
+    let ready=false;const g=net;DaniszOnline.joinGameChannel(net.lobbyId,{onReady:()=>{if(net!==g)return;if(ready&&gameState.turnCount)return;ready=true;send(null)},onMove:m=>{if(net===g)remote(m)},onBell:()=>{if(net===g)ringTheirs()}});
   }else if(role==='guest'){
-    busy=false;const g=net;await DaniszOnline.joinGameChannel(net.lobbyId,{onState:p=>{if(net===g)apply(p)}});
+    busy=false;const g=net;await DaniszOnline.joinGameChannel(net.lobbyId,{onState:p=>{if(net===g)apply(p)},onBell:()=>{if(net===g)ringTheirs()}});
     while(net===g&&!g.started){DaniszOnline.announceReady();await new Promise(r=>setTimeout(r,1000))}
     return;
   }
@@ -783,7 +805,7 @@ function tick(n){
   const raw=n-before,dt=Math.min(100,raw),mine=even(raw);before=now=n;if(drew){drew=false;pace(raw)}for(let i=timers.length-1;i>=0;i--)if(timers[i].at<=now)timers.splice(i,1)[0].r();
   for(const u of cards.values())if(u.mv){move(u);dirty=shade=true}
   for(let i=fx.length-1;i>=0;i--){dirty=true;if(!fx[i]())fx.splice(i,1)}
-  burn();shine();turnLight();runClock();if(places.tick(n,still,(1-gloomNow)*(1-hush),playing&&seen&&seen.ai.hand.length?Math.min(40,seen.ai.hand.length>1?HX*1.25/(seen.ai.hand.length-1):0)*(seen.ai.hand.length-1)/2+29:null,tired?45:30,near<1))dirty=shade=true; // smoother hands where the device keeps up
+  burn();shine();turnLight();runClock();runBells();if(places.tick(n,still,(1-gloomNow)*(1-hush),playing&&seen&&seen.ai.hand.length?Math.min(40,seen.ai.hand.length>1?HX*1.25/(seen.ai.hand.length-1):0)*(seen.ai.hand.length-1)/2+29:null,tired?45:30,near<1))dirty=shade=true; // smoother hands where the device keeps up
 
   if(gloomNow!==gloomTo){gloomNow=still||Math.abs(gloomTo-gloomNow)<.02?gloomTo:gloomNow+(gloomTo-gloomNow)*Math.min(1,dt/120);look();dirty=true}
   if(Blocks.more)dirty=true;
