@@ -198,7 +198,13 @@ function bench({P,HX}){
     let v=b+Math.sin(x*.013+r*2.1)*3+Math.sin(x*.041+r*5)*1.2;for(let i=0;i<3;i++){const dx=(x-rnd(r,i+50)*W)/2.4,dy=b-row*(.25+.5*rnd(r,i+60)),d=Math.hypot(dx,dy);if(d<3.2)return d<1.8?'#2f2117':'#4a3423';if(d<8)return w[Math.floor(d)%2?1:3];if(d<26)v+=Math.sign(dy||1)*(26-d)*-.22}
     const l=Math.floor(v/1.5),q=rnd(l+r*97,Math.floor((x+rnd(l,r)*90)/(34+r*5))),f=rnd(x,y+r);return w[q<.1?0:q<.28?1:q<.5?2:q>.9?4:f<.05?2:3]});top.position.set(0,T,(F+B)/2);
   const ground=sheet(3200,2400,10,(x,y)=>{const f=rnd(x,y),edge=72+Math.sin(x*.05)*4+Math.sin(x*.21)*2;if(y>edge)return f>.985?pick(['#a8642c','#b98a34','#8a4a26'],x,y):f>.94?'#a39580':pick(['#8c7f69','#857862','#938670'],x,y);if(f>.985)return pick(['#a8642c','#b98a34','#8a4a26'],x,y);const m=rnd(Math.floor(x/5),Math.floor(y/5))*.5+f*.5;return m<.3?'#3b4a2a':m<.62?'#435230':'#4c5a35'});ground.position.set(0,FL,0);g.add(ground,top);
-  const dark='#48362a',s=[[0,T-20,B,W*2,20,4,'#5a432f'],[0,T-20,F,W*2,20,4,'#6b5038']];
+  const dark='#48362a',s=[[0,T-20,B,W*2,20,4,'#5a432f']];
+  // the edges: each plank ends a little further in or out, with a chipped, paler end, and the long side shows its grain
+  for(let r=0;r<5;r++)for(const d of[-1,1]){const w=WOOD[Math.floor(rnd(r,2)*3)],z0=B+r*D/5+6,n=Math.floor((D/5-8)/6),out=8+rnd(r,d+70)*16;
+    for(let i=0;i<n;i++){const edge=Math.min(i,n-1-i),chip=edge<1?7:edge<2?3:0,q=rnd(r*40+i,d+71),e=Math.max(5,out-chip-(q>.86?5:q>.6?2:0)),z=z0+(i+.5)*6;
+      s.push([d*(W+e/2),T-20,z,e,20,6,w[q<.2?1:q<.45?2:3]],[d*(W+e+1.5),T-20,z,3,17.5,6,q<.3?'#8d6f4c':q<.7?'#9c7c55':'#a8865c'])}}
+  s.push([0,T-20,F,W*2,4,3,'#3f2e20']);for(let x=-W,i=0;x<W;i++){const l=Math.min(W-x,14+Math.floor(rnd(i,80)*12)*4),q=rnd(i,81);
+    s.push([x+l/2,T-16,F,l,6,4,['#5d452f','#664c34','#6f543a'][Math.floor(q*3)]],[x+l/2,T-10,F,l,6,4.6,['#6f543a','#785b3f','#664c34'][Math.floor(rnd(i,82)*3)]]);if(q<.93)s.push([x+l/2,T-4,F,l,3.4,5.4,['#94744f','#a07f58','#8a6b48'][Math.floor(rnd(i,83)*3)]]);x+=l}
   for(const d of[-1,1]){const x=d*(W-90);s.push([x,FL,(F+B)/2,54,T-22-FL,D-120,'#77756f'],[x,T-24,(F+B)/2,62,4,D-90,'#33343a']);if(!P)for(const[i,c]of[[0,'#7b5d41'],[1,'#6f523a'],[2,'#826346']])s.push([d*(E+112+i*44),T-236,30,40,16,430,c]);if(!P)for(const z of[-130,190])s.push([d*(E+156),FL,z,120,T-236-FL,34,'#77756f'])}
   if(!P)for(const x of[-W+26,W-26])for(let i=0;i<5;i++)s.push(...disc(x,T,B+(i+.5)*D/5,5,1.5,'#8f9299',{u:3}));
   s.push(...word('DNZ',P?-E+8:M+8,T+.1,P?250:238,6,'#26364f'));
