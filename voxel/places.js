@@ -24,9 +24,9 @@ const shadow=(x,z,r,c,rz=r)=>disc(x+r*.28,T+.1,z-r*.2,r*1.06,.5,c,{rz:rz*1.06});
 // A flat surface painted pixel by pixel.
 function sheet(w,d,u,paint){
   const c=document.createElement('canvas'),W=c.width=Math.round(w/u),H=c.height=Math.round(d/u),g=c.getContext('2d'),im=g.createImageData(W,H);
-  for(let y=0;y<H;y++)for(let x=0;x<W;x++){k.set(paint(x,y,W,H));const i=(y*W+x)*4;im.data[i]=k.r*255;im.data[i+1]=k.g*255;im.data[i+2]=k.b*255;im.data[i+3]=255}
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=(y*W+x)*4,c=paint(x,y,W,H);if(!c)continue;k.set(c);im.data[i]=k.r*255;im.data[i+1]=k.g*255;im.data[i+2]=k.b*255;im.data[i+3]=255}
   g.putImageData(im,0,0);const t=new THREE.CanvasTexture(c);t.magFilter=THREE.NearestFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.anisotropy=4;
-  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshLambertMaterial({map:t}));m.rotation.x=-Math.PI/2;m.receiveShadow=true;return m;
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshLambertMaterial({map:t,alphaTest:.5}));m.rotation.x=-Math.PI/2;m.receiveShadow=true;return m;
 }
 const planks=(tones,gap,wide,long,grain=.16)=>(x,y)=>{const r=Math.floor(y/wide),s=Math.floor(rnd(r,3)*long),b=Math.floor((x+s)/long);if(y%wide===0||(x+s)%long===0)return gap;
   const c=pick(tones,r,b+5);return rnd(Math.floor(x/(4+r%3*3))+b*7,y)<grain?'#'+new THREE.Color(c).multiplyScalar(.9).getHexString():c};
@@ -216,7 +216,10 @@ function bench({P,HX}){
   const g=new THREE.Group(),E=P?HX+56:HX+190,M=HX+62,FL=-310,B=P?-336:-266,F=P?420:318,W=P?E+60:E+24,D=F-B,slat=D/5/4;
   // fine wood: every plank has its own tone, grain that runs along it, and a few knots the grain bends around
   const tag=P?null:[(M-22+W)/2,(232-B)/2,21],row=D/5/2,tone=(c,m)=>'#'+new THREE.Color(c).multiplyScalar(m).getHexString(),WOOD=['#7b5d41','#836547','#74573c'].map(c=>[.72,.84,.93,1,1.07].map(m=>tone(c,m)));
-  const top=sheet(W*2,D,2,(x,y)=>{const cut=tag&&carved(x,y,...tag);if(cut)return cut;const r=Math.floor(y/row),b=y-r*row;if(b<3)return b<2?'#15130f':'#211d17';const w=WOOD[Math.floor(rnd(r,2)*3)];if(b<5)return b<4?'#a8865c':'#977650';if(b>row-3)return'#553f2b';
+  // each plank ends a little further in or out, chipped at its corners; the painted wood runs right up to that edge
+  const OUT=30,rows=Math.floor((D/5-8)/6),ends=(r,d,i)=>{const edge=Math.min(i,rows-1-i),chip=edge<1?7:edge<2?3:0,q=rnd(r*40+i,d+71);return Math.max(5,8+rnd(r,d+70)*16-chip-(q>.86?5:q>.6?2:0))+3};
+  const top=sheet((W+OUT)*2,D,2,(x,y)=>{x-=OUT/2;const over=(x<0?-x:x-W)*2;let rim=false;if(over>-4){const r=Math.min(4,Math.floor(y/row)),i=Math.floor((y*2-r*D/5-6)/6),e=i<0||i>=rows?0:ends(r,x<0?-1:1,i);if(over>=e)return null;rim=over>=e-3}
+    if(rim&&y%row>=3)return rnd(x,y)<.5?'#8d6f4c':'#9c7c55';const cut=tag&&carved(x,y,...tag);if(cut)return cut;const r=Math.floor(y/row),b=y-r*row;if(b<3)return b<2?'#15130f':'#211d17';const w=WOOD[Math.floor(rnd(r,2)*3)];if(b<5)return b<4?'#a8865c':'#977650';if(b>row-3)return'#553f2b';
     let v=b+Math.sin(x*.013+r*2.1)*3+Math.sin(x*.041+r*5)*1.2;for(let i=0;i<3;i++){const dx=(x-rnd(r,i+50)*W)/2.4,dy=b-row*(.25+.5*rnd(r,i+60)),d=Math.hypot(dx,dy);if(d<3.2)return d<1.8?'#2f2117':'#4a3423';if(d<8)return w[Math.floor(d)%2?1:3];if(d<26)v+=Math.sign(dy||1)*(26-d)*-.22}
     const l=Math.floor(v/1.5),q=rnd(l+r*97,Math.floor((x+rnd(l,r)*90)/(34+r*5))),f=rnd(x,y+r);return w[q<.1?0:q<.28?1:q<.5?2:q>.9?4:f<.05?2:3]});top.position.set(0,T,(F+B)/2);
   const ground=sheet(3200,2400,10,(x,y)=>{const f=rnd(x,y),edge=72+Math.sin(x*.05)*4+Math.sin(x*.21)*2;if(y>edge)return f>.985?pick(['#a8642c','#b98a34','#8a4a26'],x,y):f>.94?'#a39580':pick(['#8c7f69','#857862','#938670'],x,y);if(f>.985)return pick(['#a8642c','#b98a34','#8a4a26'],x,y);const m=rnd(Math.floor(x/5),Math.floor(y/5))*.5+f*.5;return m<.3?'#3b4a2a':m<.62?'#435230':'#4c5a35'});ground.position.set(0,FL,0);g.add(ground,top);
@@ -228,10 +231,8 @@ function bench({P,HX}){
      ...[[-60,-1260]].flatMap(([x,z])=>[[x,FL+70,z,360,14,90,'#7b5d41'],[x,FL+120,z-48,360,60,14,'#74573c'],[x-140,FL,z,20,70,80,'#33343a'],[x+140,FL,z,20,70,80,'#33343a']]),
      [480,FL,-1000,26,470,26,'#23262f'],[480,FL,-1000,60,18,60,'#23262f'],[480,FL+470,-1000,64,54,64,'#f0d48a'],[480,FL+524,-1000,84,14,84,'#23262f']])}
   const dark='#48362a',s=[[0,T-20,B,W*2,20,4,'#5a432f']];
-  // the edges: each plank ends a little further in or out, with a chipped, paler end, and the long side shows its grain
-  for(let r=0;r<5;r++)for(const d of[-1,1]){const w=WOOD[Math.floor(rnd(r,2)*3)],z0=B+r*D/5+6,n=Math.floor((D/5-8)/6),out=8+rnd(r,d+70)*16;
-    for(let i=0;i<n;i++){const edge=Math.min(i,n-1-i),chip=edge<1?7:edge<2?3:0,q=rnd(r*40+i,d+71),e=Math.max(5,out-chip-(q>.86?5:q>.6?2:0)),z=z0+(i+.5)*6;
-      s.push([d*(W+e/2),T-20,z,e,20,6,w[q<.2?1:q<.45?2:3]],[d*(W+e+1.5),T-20,z,3,17.5,6,q<.3?'#8d6f4c':q<.7?'#9c7c55':'#a8865c'])}}
+  // the wood below that edge, and the long side that shows its grain
+  for(let r=0;r<5;r++)for(const d of[-1,1]){const w=WOOD[Math.floor(rnd(r,2)*3)];for(let i=0;i<rows;i++){const e=ends(r,d,i),q=rnd(r*40+i,d+71);s.push([d*(W+e/2-.5),T-20,B+r*D/5+6+(i+.5)*6,e-1,19,6,w[q<.2?1:q<.45?2:3]])}}
   s.push([0,T-20,F,W*2,4,3,'#3f2e20']);for(let x=-W,i=0;x<W;i++){const l=Math.min(W-x,14+Math.floor(rnd(i,80)*12)*4),q=rnd(i,81);
     s.push([x+l/2,T-16,F,l,6,4,['#5d452f','#664c34','#6f543a'][Math.floor(q*3)]],[x+l/2,T-10,F,l,6,4.6,['#6f543a','#785b3f','#664c34'][Math.floor(rnd(i,82)*3)]]);if(q<.93)s.push([x+l/2,T-4,F,l,3.4,5.4,['#94744f','#a07f58','#8a6b48'][Math.floor(rnd(i,83)*3)]]);x+=l}
   for(const d of[-1,1]){const x=d*(W-90);s.push([x,FL,(F+B)/2,54,T-22-FL,D-120,'#77756f'],[x,T-24,(F+B)/2,62,4,D-90,'#33343a']);if(!P)for(const[i,c]of[[0,'#7b5d41'],[1,'#6f523a'],[2,'#826346']])s.push([d*(E+112+i*44),T-236,30,40,16,430,c]);if(!P)for(const z of[-130,190])s.push([d*(E+156),FL,z,120,T-236-FL,34,'#77756f'])}
@@ -249,7 +250,8 @@ function bench({P,HX}){
   const idle=phone(50,98),glow=spot(0,0,110,'#2a4a8a');g.add(glow);idle.position.set(P?70:M+42,T,P?-312:76);idle.rotation.y=Math.PI/2;glow.position.set(idle.position.x,T+1.2,idle.position.z);
   const back=[stander(FL,{coat:'#26324a',legs:'#1d1c22',hair:'#1b1615',skin:'#8a5a3e'}),stander(FL,{coat:'#4a3a2b',legs:'#22242d',hair:'#4a3326',hat:'#2b2622'})],run=stander(FL,{coat:'#8a2f2a',legs:'#1d1e24',hair:'#3a241a'}),dog=mastiff(FL);
   [[-E-150,-560],[E+120,-600]].forEach(([x,z],i)=>{back[i].position.set(x,FL,z);back[i].rotation.y=Math.PI/2});g.add(...back,run,dog);
-  const casts=[...back,run,dog],cast=casts.map(b=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(b===dog?300:330,b===dog?110:120),new THREE.MeshBasicMaterial({color:'#12160c',transparent:true,opacity:.45,depthWrite:false}));m.rotation.x=-Math.PI/2;m.rotation.z=.35;g.add(m);return m});
+  // a soft pool of shade under everyone who stands or walks on the grass; anything with a hard edge looks like a broken shadow
+  const casts=[...back,run,dog],cast=casts.map(b=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(b===dog?330:300,b===dog?170:210),new THREE.MeshBasicMaterial({color:'#12160c',alphaMap:spotMap,transparent:true,opacity:.7,depthWrite:false}));m.rotation.x=-Math.PI/2;g.add(m);return m});
   let L=null,R=null,cig=null,mine=null,crisp=null,bt=null;
   if(!P){
     L=sitter(-1,E,26,{coat:'#5c606b',skin:'#c3906e',hair:'#4a3326',cuff:'#4a4e58',legs:'#2a3346',shoes:'#d9d6ce',wide:222});
@@ -274,7 +276,7 @@ function bench({P,HX}){
       if(up>0)dog.rear(up,x,-560+232*up*up);else dog.position.set(x,FL,z+(-478-z)*turn);
       if(up>.9)dog.head.rotation.y=Math.sin((c1-1)*5)*.3;else if(hold&&!paws)dog.head.rotation.y=dir*smooth(Math.min(c1,stay-c1)/.6)*1.1}
     pass(run,t*1+20,61,9,6,E+560,-745);if(run.visible)run.step(t*1.9,true);
-    casts.forEach((b,i)=>{cast[i].visible=b.visible;cast[i].material.opacity=.45*lamp01;cast[i].position.set(b.position.x+(b===dog?70:165),FL+1.5+i*.3,b.position.z-(b===dog?34:52))});
+    casts.forEach((b,i)=>{cast[i].visible=b.visible;cast[i].material.opacity=.7*lamp01;cast[i].position.set(b.position.x+12,FL+1.5+i*.3,b.position.z-10)});
     const c=t%38,away=smooth((c-29)/1.6)*(1-smooth((c-35)/1.8)),n=Math.floor(c/1.7),q=(c/1.7)%1,at=i=>[home[0]+(rnd(i,31)-.5)*56,home[1]+(rnd(i,32)-.5)*(P?16:44)],A=at(n),B=at(n+1),e=smooth(q/.3),walkB=away>0?0:Math.sin(Math.PI*clamp(q/.3)*3);
     const x=A[0]+(B[0]-A[0])*e,z=A[1]+(B[1]-A[1])*e;bird.position.set(x-away*(P?-330:330),T+away*260,z-away*260);bird.visible=away<.98;bird.rotation.y=away>0?(P?Math.PI*.85:-.67)+(c>34?Math.PI:0):Math.atan2(B[1]-A[1],-(B[0]-A[0]));
     const fly=away>0&&away<1;wings.visible=fly;if(fly){const a=Math.sin(t*30)*.9;wl.rotation.x=a;wr.rotation.x=-a}

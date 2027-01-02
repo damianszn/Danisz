@@ -27,7 +27,7 @@ const A=new THREE.AmbientLight(0xffffff,.64);S.add(A);
 const L=new THREE.DirectionalLight(0xffffff,.48);L.position.set(-200,520,260);L.castShadow=true;
 // Without a graphics card, or with it switched off in the browser, the processor draws everything: start light.
 const gl=R.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info'),weak=!!info&&/swiftshader|llvmpipe|basic render|software/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
-L.shadow.mapSize.setScalar(weak?1024:2048);Object.assign(L.shadow.camera,{left:-560,right:560,top:430,bottom:-400,near:50,far:1300});L.shadow.bias=-.001;L.shadow.normalBias=2.2;S.add(L);
+L.shadow.mapSize.setScalar(weak?1024:2048);Object.assign(L.shadow.camera,{left:-560,right:560,top:430,bottom:-400,near:50,far:1300});L.shadow.bias=-.002;L.shadow.normalBias=2.2;S.add(L);
 const V3=THREE.Vector3,Q4=THREE.Quaternion,box=new THREE.BoxGeometry(1,1,1),o=new THREE.Object3D(),k=new THREE.Color();
 const rnd=(a,b=0)=>{const n=Math.sin(a*12.9898+b*78.233)*43758.5453;return n-Math.floor(n)};
 const clamp=v=>Math.min(1,Math.max(0,v)),smooth=v=>{v=clamp(v);return v*v*(3-2*v)};
