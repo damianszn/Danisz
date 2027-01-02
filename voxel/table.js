@@ -170,8 +170,8 @@ function poses(v){
   const mine=mode()==='easy'?sortHandDisplay(v.player.hand):v.player.hand;hand=mine;
   const per=P?11:20,N=mine.length,rows=Math.max(1,Math.ceil(N/per)),max=2*HX-(P?124:150),up=new V3(0,Math.cos(tilt),-Math.sin(tilt)),out=new V3(0,Math.sin(tilt),Math.cos(tilt));
   mine.forEach((c,i)=>{const r=Math.floor(i/per),len=Math.min(per,N-r*per),q=i-r*per,sp=Math.min(P?84:88,len>1?max/(len-1):0);
-    // cards overlap towards the right, and a second row stands behind the first
-    const lift=rest+(isSel(c)?20:0)+(cur===i&&keys?8:0),back=(rows-1-r),e=out.clone().multiplyScalar(q*2.5-back*56).addScaledVector(up,lift+back*40);
+    // cards overlap towards the right, and a further row stands just behind the one before it, high enough to stay clear of the table
+    const lift=rest+(isSel(c)?20:0)+(cur===i&&keys?8:0),back=(rows-1-r),e=out.clone().multiplyScalar(q*2.5-back*31+(rows-1)*6).addScaledVector(up,lift+back*42);
     put(c,{p:new V3((q-(len-1)/2)*sp+e.x,46+e.y,262+e.z),q:turn(-tilt,0,false),s:1,full:true})});
   const an=v.ai.hand.length,as=Math.min(40,an>1?(HX*1.25)/(an-1):0);
   v.ai.hand.forEach((c,i)=>put(c,{p:new V3((i-(an-1)/2)*as,38,-232+i*2.5*.7),q:turn(-.6,(an>1?(i/(an-1)-.5):0)*-.22,true),s:.72,full:true}));
@@ -483,10 +483,10 @@ function ui(){
   const tip=selected.length&&I18N[lang]['tutorialBubble'+selected[0].rank],lines=now<noteUntil?[[note]]:tip?[[selected[0].rank+': '+t('tutorialBubble'+selected[0].rank)]]
     :gameState.log.slice(-2).map(l=>[t(l.key,l.params),/^logBonus(8|Replay)/.test(l.key)]);
   $('log').replaceChildren(...lines.map(([x,hot])=>{const e=document.createElement('span');e.textContent=x;if(hot)e.className='hot';return e}));
-  hud.classList.toggle('learn',!!learn);if(learn&&now>=noteUntil)$('log').textContent=learn>0&&myTurn()?t('learnSteps')[learn-1]||'':'';
+  hud.classList.toggle('learn',!!learn);hud.classList.toggle('net',!!(role&&net&&net.name));if(learn&&now>=noteUntil)$('log').textContent=learn>0&&myTurn()?t('learnSteps')[learn-1]||'':'';
   set('turns',!empty,learn?`${Math.abs(learn)}/${LESSON.length}`:gameState.turnCount);
   const war=gameState.war&&!gameState.winner;$('flag').className=war?'war':'';
-  set('flag',!gameState.winner&&(war||gameState.forceMax!==null),war?t('battle',{n:gameState.war.round||1,turn:t(gameState.turn==='player'?'turnYou':'turnAI')}):t('forceConstraint'));
+  set('flag',!gameState.winner&&(war||gameState.forceMax!==null),war?t('battle',{n:gameState.war.round||1,turn:VH<=480?'':t(gameState.turn==='player'?'turnYou':'turnAI')}).replace(/[\s:]+$/,''):t('forceConstraint'));
   const mine=myTurn(),stuck=!choosing&&pile>0&&((zone.zone==='hand'||zone.zone==='faceUp')&&!zone.cards.some(c=>canPlayGroup(gameState,c.rank)));
   const wasPlay=document.activeElement===$('play')||document.activeElement===$('take');
   set('play',mine&&!gameState.winner&&!choosing&&zone.zone!=='faceDown',t('btnPlay'));$('play').disabled=!mine||!selected.length;
@@ -692,7 +692,7 @@ function ding(b){
 function ringMine(){ding(bells[0]);if(role&&net&&now-rungAt>180){rungAt=now;DaniszOnline.sendBell()}}
 function ringTheirs(){if(playing&&now-bells[1].at>120)ding(bells[1])}
 function runBells(){
-  for(const b of bells){const on=playing&&(b.d>0||!!role),x=HX-(P?25:46),z=b.d>0?(P?146:150):(P?-146:-152),s=P?.72:1;
+  for(const b of bells){const on=playing&&(b.d>0||!!role),x=HX-(P?25:46),z=b.d>0?(P?118:150):(P?-146:-152),s=P?.72:1;
     if(b.g.visible!==on){b.g.visible=on;dirty=shade=true}if(!on)continue;
     const q=(now-b.at)/420,move=q<1;if(!move&&!b.moving&&b.x===x)continue;
     const a=move?1-q:0;b.moving=move;b.x=x;b.g.position.set(x,1+(still?0:a*a*Math.abs(Math.sin(q*9))*(b.d>0?5:12)),z);b.g.rotation.z=still?0:Math.sin(q*26)*.13*a*a;b.g.scale.setScalar(s);b.knob.position.y=move&&q<.25?-3.5:0;
@@ -755,10 +755,12 @@ function look(){
   const left=1-(now-shakeAt)/shakeFor;if(left>0&&!still){const a=shakeBy*left*left;C.position.x+=Math.sin(now*.11)*a;C.position.y+=Math.sin(now*.083+1)*a*.7;C.position.z+=Math.sin(now*.097+2)*a*.6}
   C.updateMatrixWorld(true);
 }
+// Height kept free above the table on an upright phone: a lesson needs more, and so does the other player's name plate.
+let roomy=92;
 function size(){
   const b=$('game-container').getBoundingClientRect(),w=VW=Math.round(b.width)||innerWidth,h=VH=Math.round(b.height)||innerHeight,portrait=w/h<.85;if(!board||portrait!==P)setTable(portrait);setPlace(placeName);
   R.setSize(w,h,false);C.aspect=w/h;
-  const low=h<=480,ph=P?1.12:.98,top=low?14:P?132:64,bot=low?8:84,side=low?150:10;tilt=ph*.93;
+  const low=h<=480,ph=P?1.12:.98,sa=n=>parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sa'+n))||0,top=(low?14:P?roomy:64)+sa('t'),bot=(low?8:84)+sa('b'),side=low?150:10;tilt=ph*.93;
   const pts=[];for(const x of[-1,1])pts.push([x*HX,8,-HZ],[x*HX,-20,HZ],[x*HX*.8,90,-240],[x*(HX-22),0,300],[x*(HX-22),60,300]);
   let d=1200;tx=0;tz=0;const v=new V3();C.updateProjectionMatrix();
   for(let i=0;i<40;i++){
@@ -768,6 +770,7 @@ function size(){
     tz+=((ay0+ay1)/2-(y0+y1)/2)*d*Math.tan(Math.PI/12)*.8;
     d*=1+(Math.max(x1/ax,(y1-y0)/(ay1-ay0))-1)*.7;
   }
+  places.room(100/Math.max(1e-6,v.set(100,20,-292).project(C).x));
   fit={d,ph,tz};if(playing){if(cards.size&&!gathering)show(snap());ui()}else if(cards.size&&!showing&&!gathering)decorate();look();placeLogo();dirty=shade=true;
 }
 
@@ -819,7 +822,7 @@ async function enter(match,teach,saved){
   const id=++run,me=window.DaniszAccount?DaniszAccount.getState().profile:null,mine=me?me.equipped_card_deck:null;
   role=match?match.role:null;net=match?{lobbyId:match.lobbyId,ranked:!!match.ranked,name:match.opponentPseudo||null,elo:match.opponentElo,banner:match.opponentBanner||null,started:false,match,quiet:0,heard:false,back:!!match.back,mid:match.back||null,tours:match.tours||0}:null;
   sending=0;optimistic=null;queue=[];nextMove=null;selected=[];busy=true;seen=null;hand=[];cur=0;keys=false;
-  learn=teach?1:0;gameState=role==='guest'?createEmptyOnlineState():learn?rigged():saved||createGame();
+  learn=teach?1:0;{const r=learn?132:role?116:92;if(r!==roomy){roomy=r;if(P)size()}}gameState=role==='guest'?createEmptyOnlineState():learn?rigged():saved||createGame();
   clock=null;placed=false;playing=true;showing=false;if(!learn)Resume.hold();if(role!=='guest')save();hud.hidden=false;nearTo=1;if(still)near=1;el.tabIndex=0;ui();
   // both players see the same deck, chosen as in the game
   await loadDeck(match?(role==='host'?pickShared(match.lobbyId,'deck',mine,match.opponentCardDeck):pickShared(match.lobbyId,'deck',match.opponentCardDeck,mine)):mine);

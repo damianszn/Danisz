@@ -250,10 +250,10 @@ function bench({P,HX}){
     s.push([x+l/2,T-16,F,l,6,4,['#5d452f','#664c34','#6f543a'][Math.floor(q*3)]],[x+l/2,T-10,F,l,6,4.6,['#6f543a','#785b3f','#664c34'][Math.floor(rnd(i,82)*3)]]);if(q<.93)s.push([x+l/2,T-4,F,l,3.4,5.4,['#94744f','#a07f58','#8a6b48'][Math.floor(rnd(i,83)*3)]]);x+=l}
   for(const d of[-1,1]){const x=d*(W-90);s.push([x,FL,(F+B)/2,54,T-22-FL,D-120,'#77756f'],[x,T-24,(F+B)/2,62,4,D-90,'#33343a']);if(!P)for(const[i,c]of[[0,'#7b5d41'],[1,'#6f523a'],[2,'#826346']])s.push([d*(E+112+i*44),T-236,30,40,16,430,c]);if(!P)for(const z of[-130,190])s.push([d*(E+156),FL,z,120,T-236-FL,34,'#77756f'])}
   if(!P)for(const x of[-W+26,W-26])for(let i=0;i<5;i++)s.push(...disc(x,T,B+(i+.5)*D/5,5,1.5,'#8f9299',{u:3}));
-  // a bag of crisps, torn open
-  const bx=P?-156:-M-4,bz=P?-286:6,k0=P?.8:1,bag=[];bag.push([6,.1,-5,86,.5,116,dark],[0,0,0,78,9,104,'#b3261f'],[0,9,2,68,8,88,'#c8322a'],[0,17,4,50,4,64,'#d23c32'],[0,0,-57,82,5,12,'#d9dce4'],[0,4,-48,64,11,14,'#201a18'],[-33.5,0,50,10,7,8,'#8f1d18'],[26,0,52,22,7,6,'#8f1d18'],[0,21,26,50,1,18,'#f0c65c'],...word('123',-18.5,21.2,-15,3.7,'#fff3d8'));
+  // a bag of crisps, torn open; on a phone the speaker takes its place
+  if(!P){const bag=[];bag.push([6,.1,-5,86,.5,116,dark],[0,0,0,78,9,104,'#b3261f'],[0,9,2,68,8,88,'#c8322a'],[0,17,4,50,4,64,'#d23c32'],[0,0,-57,82,5,12,'#d9dce4'],[0,4,-48,64,11,14,'#201a18'],[-33.5,0,50,10,7,8,'#8f1d18'],[26,0,52,22,7,6,'#8f1d18'],[0,21,26,50,1,18,'#f0c65c'],...word('123',-18.5,21.2,-15,3.7,'#fff3d8'));
   for(const[a,b,c]of[[-14,-70,0],[10,-76,1],[28,-64,0],[-34,-84,1],[2,-58,1],[-52,-30,0],[-50,24,1]])bag.push([a,2,b,c?17:12,2.5,c?12:16,'#e5b04a'],[a,4.4,b,c?9:6,1,c?6:9,'#f3cd78']);
-  const pack=solid(bag);pack.position.set(bx,T,bz);pack.scale.setScalar(k0);g.add(pack);
+  const pack=solid(bag);pack.position.set(-M-4,T,6);g.add(pack);}
   // the can that serves as an ashtray
   const ax=P?158:E-146,az=P?-286:-26,can=(x,z,h)=>[...shadow(x,z,24,dark),...disc(x,T,z,20,4,'#9aa0ab',{u:4}),...stack(x,T+4,z,24,[[h*.36,'#21583f'],[h*.3,'#e9e4d4'],[h*.34,'#21583f']],{u:4}),...disc(x,T+4+h,z,22,3,'#c3c8d1',{u:4}),...disc(x,T+7+h,z,20,1.5,'#9aa0ab',{u:4,inner:16})];
   s.push(...can(ax,az,56),[ax-3,T+67,az+3,16,.8,12,'#17151a'],[ax-9,T+67,az-6,12,1,8,'#a29da6'],[ax+8,T+67.4,az+8,7,1,7,'#8d8890'],[ax+7,T+64,az-4,6,15,6,'#d08a4a'],[ax+7,T+79,az-4,6,4,6,'#efe9dc'],[ax+34,T,az+20,6,2,5,'#a29da6'],[ax+26,T,az+32,5,1.5,4,'#8d8890'],[ax+40,T,az+40,20,6,6,'#efe9dc'],[ax+54,T,az+40,9,6,6,'#d08a4a']);
@@ -265,13 +265,16 @@ function bench({P,HX}){
   [[-E-150,-725],[E+120,-735]].forEach(([x,z],i)=>{back[i].position.set(x,FL,z);back[i].rotation.y=Math.PI/2});g.add(...back,run,dog);
   // a soft pool of shade under everyone who stands or walks on the grass; anything with a hard edge looks like a broken shadow
   const casts=[...back,run,dog],cast=casts.map(b=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(b===dog?330:300,b===dog?170:210),new THREE.MeshBasicMaterial({color:'#12160c',alphaMap:spotMap,transparent:true,opacity:.7,depthWrite:false}));m.rotation.x=-Math.PI/2;g.add(m);return m});
-  let L=null,R=null,cig=null,mine=null,crisp=null,bt=null;
+  let L=null,R=null,cig=null,mine=null,crisp=null;
+  // a small speaker, set down at an angle near the far edge; on a phone it slides along with the width of the view (room)
+  const bt=P?[-190,-292]:[M+20,-222],bs=P?.72:1,ba=P?.42:-.36,hear=new THREE.Box3(),amp=solid([[6,.1,-5,104,.5,46,dark],[0,0,0,98,40,40,'#23262f'],[0,40,0,84,4,28,'#2f333e'],[-51,5,0,5,30,30,'#3b404d'],[51,5,0,5,30,30,'#3b404d'],[-14,44,0,7,1,2,'#c9ccd6'],[14,44,0,7,1,2,'#c9ccd6'],[14,44,0,2,1.2,7,'#c9ccd6']]);
+  amp.rotation.y=ba;amp.scale.setScalar(bs);g.add(amp);
+  const setAmp=x=>{bt[0]=x;amp.position.set(x,T,bt[1]);const a=(56*Math.cos(ba)+22*Math.abs(Math.sin(ba)))*bs,b=(22*Math.cos(ba)+56*Math.abs(Math.sin(ba)))*bs;hear.min.set(x-a,T,bt[1]-b);hear.max.set(x+a,T+48*bs,bt[1]+b)},onAmp=(put,x,y,z,w,h,d,c)=>put(bt[0]+(x*Math.cos(ba)+z*Math.sin(ba))*bs,T+y*bs,bt[1]+(z*Math.cos(ba)-x*Math.sin(ba))*bs,w*bs,h*bs,d*bs,c,ba);setAmp(bt[0]);
   if(!P){
     L=sitter(-1,E,26,{coat:'#5c606b',skin:'#c3906e',hair:'#4a3326',cuff:'#4a4e58',legs:'#2a3346',shoes:'#d9d6ce',wide:222});
     R=sitter(1,E,30,{coat:'#1d1f27',skin:'#8a5a3e',hair:'#17110f',cuff:'#14151b',legs:'#1d1f27',shoes:'#b9bcc6',stripes:'#e6e6ea',wide:216});g.add(L.g,R.g);
     mine=phone(52,100);mine.rotation.order='YXZ';cig=smoke(R.a,R.lift);crisp=solid([[0,0,0,16,3,13,'#e5b04a'],[0,3,0,9,1,7,'#f3cd78']]);g.add(crisp);
-    // a small speaker, a lighter, keys
-    bt=[M-5,-226];s.push([bt[0]+8,T+.1,bt[1]-6,104,.5,46,dark],[bt[0],T,bt[1],98,40,40,'#23262f'],[bt[0],T+40,bt[1],84,4,28,'#2f333e'],[bt[0]-51,T+5,bt[1],5,30,30,'#3b404d'],[bt[0]+51,T+5,bt[1],5,30,30,'#3b404d'],[bt[0]-14,T+44,bt[1],7,1,2,'#c9ccd6'],[bt[0]+14,T+44,bt[1],7,1,2,'#c9ccd6'],[bt[0]+14,T+44,bt[1],2,1.2,7,'#c9ccd6']);
+    // a lighter, keys
     s.push([-M+2,T,-92,12,8,30,'#d9a23c'],[-M+2,T,-110,12,8,7,'#b9bcc6'],...disc(-M-34,T,-226,13,2.5,'#c3c8d1',{inner:9,u:3}),[-M-22,T+.5,-212,8,2.5,26,'#d8b14a'],[-M-42.6,T+.5,-208,8,2.5,26,'#b9bcc6']);
   }
   const bird=new THREE.Group(),trunk=solid([[0,8,0,42,24,24,'#565b68'],[-8.4,10,0,26,20,25,'#4a5a5c'],[28,16,0,24,7,14,'#3a3d48'],[4,20,-13,28,11,2,'#6d7280'],[4,20,13,28,11,2,'#6d7280'],[10,20,-14.2,5,11,.8,'#2b2d36'],[10,20,14.2,5,11,.8,'#2b2d36'],[-4,0,-5,3,8,3,'#8a4a42'],[-4,0,5,3,8,3,'#8a4a42'],[-7,0,-5,9,1.5,5,'#8a4a42'],[-7,0,5,9,1.5,5,'#8a4a42']]),beak=new THREE.Group(),wings=new THREE.Group();
@@ -279,7 +282,7 @@ function bench({P,HX}){
   const wl=solid([[0,0,-19,26,3,38,'#6d7280']]),wr=solid([[0,0,19,26,3,38,'#6d7280']]);wl.position.set(2,30,-10);wr.position.set(2,30,10);wings.add(wl,wr);bird.add(trunk,beak,wings);bird.scale.setScalar(P?.95:1.15);g.add(bird);
   const far0=[-M+2,-222],near0=[-M-22,238], // on a phone held sideways the messages cover the far corner, so the pigeon stays at the near one
     blob=solid(disc(0,0,0,24,.5,dark),false);g.add(blob,solid(s));
-  return{g,speaker:bt&&new THREE.Box3(new THREE.Vector3(bt[0]-56,T,bt[1]-22),new THREE.Vector3(bt[0]+56,T+48,bt[1]+22)),back:'#2c3520',foe:{sleeve:'#2f4a3c',hair:'#33231b',skin:'#c08a67',cuff:'#263c31'},life(t,put,haze,lamp01,hit){
+  return{g,speaker:hear,room:P&&(half=>setAmp(-Math.min(244,Math.max(150,half-44)))),back:'#2c3520',foe:{sleeve:'#2f4a3c',hair:'#33231b',skin:'#c08a67',cuff:'#263c31'},life(t,put,haze,lamp01,hit){
     sun.forEach((m,i)=>{m.material.opacity=lamp01*(.7+.3*Math.sin(t*.5+i*1.7));m.position.x=(rnd(i,20)*2-1)*E+Math.sin(t*.35+i)*22});
     for(const b of back)b.step(t,false);
     // the dog strolls by on its own, well behind the other player. It stops beside them to look, or every other time puts its paws on the table
@@ -299,6 +302,7 @@ function bench({P,HX}){
     const gust=1+2.2*gesture(t,27,19,1,2);for(let i=0;i<8;i++){const p=t*.085+rnd(i,40),q=p%1,r=Math.floor(p),x=(rnd(i,r+41)*2-1)*(E+90);put(x+Math.sin(t*1.4+i)*26*gust,260-q*(284+(Math.abs(x)<E?0:400)),-330+rnd(i,r+47)*190+q*40,15,2,10,LEAF[(i+r)%4],t*1.1*gust+i,Math.sin(t*1.7+i)*.7)}
     const n2=t%26,lit=n2>12&&n2<16.5;idle.face.material.color.set(lit?'#25355f':'#0d0f18').multiplyScalar(lamp01);glow.material.opacity=lit?lamp01*.8:0;
     if(lit){const a=idle.rotation.y,at2=(x,z,w,d,c,y=8)=>put(idle.position.x+x*Math.cos(a)+z*Math.sin(a),T+y,idle.position.z-x*Math.sin(a)+z*Math.cos(a),w,1,d,c,a);at2(0,-18,36,14,'#eef1ff');at2(-10,-18,10,8,'#4cae6a',9.4)}
+    {const beat=Math.pow(1-(t*2)%1,2);for(let i=0;i<7;i++){const h=8+20*Math.abs(Math.sin(t*(3+i*.7)+i))*(.4+.6*beat)*(Music.playing?1:.25);onAmp(put,-30+i*10,6+h/2,20.6,6,h,1.5,BARS[Music.side][i%2])}onAmp(put,0,20,20.4,90,1.5,1,BARS[Music.side][0]);onAmp(put,-38,44.4,0,6,1.4,6,BARS[Music.side][1])}
     let sx=ax+7,sy=T+86,sz=az-4,thick=.55;
     if(L){
       // left: scrolls with the thumb, and reaches for the crisps
@@ -315,7 +319,6 @@ function bench({P,HX}){
       if((t%22)>10.6&&(t%22)<12.8){const e=clamp((t%22-10.6)/2.2);for(let i=0;i<5;i++)haze(E-10-e*(60+i*26),T+96+i*7+e*16,24+Math.sin(i*2.1+t)*(8+e*22),9+i*3+e*9,7+i*2,9+i*3+e*9,'#d9d6d0',.3*(1-e))}
       R.rest(R.b,t,.6);R.curl(R.b,hit);R.b.position.y+=hit*30*Math.abs(Math.sin(t*13+1));if(hit<.05)R.drum(R.b,t*1.33,1);
       L.sway(t,go*.8*(1-eat)+hit*.6);R.sway(t,tap*.5+hit*.6);const beat=Math.pow(1-(t*2)%1,2);R.chest.position.y+=beat*3;
-      for(let i=0;i<7;i++)put(bt[0]-30+i*10,T+6+(8+20*Math.abs(Math.sin(t*(3+i*.7)+i))*(.4+.6*beat)*(Music.playing?1:.25))/2,bt[1]+20.6,6,8+20*Math.abs(Math.sin(t*(3+i*.7)+i))*(.4+.6*beat)*(Music.playing?1:.25),1.5,BARS[Music.side][i%2]);put(bt[0],T+20,bt[1]+20.4,90,1.5,1,BARS[Music.side][0]);put(bt[0]-38,T+44.4,bt[1],6,1.4,6,BARS[Music.side][1]);
     }
     put(sx,sy,sz,6,7,7,Math.sin(t*1.1)>0?'#ff7a3a':'#d8452a');
     for(let i=0;i<9;i++){const q=(t*.13+i/9)%1,w=Math.sin(t*.7+q*7)*(4+q*26);haze(sx+w,sy+6+q*150,sz-2-q*14,5+q*17,9+q*9,5+q*17,'#d9d6d0',.3*thick*(1-q)*Math.min(1,q*9))}
@@ -331,6 +334,7 @@ function make(S){
   for(let i=0;i<14;i++){const m=new THREE.Mesh(box,new THREE.MeshBasicMaterial({transparent:true,depthWrite:false}));m.visible=false;fogs.push(m);S.add(m)}S.add(sparks);
   let place=null,yon=null,name=null,last=-1e9,shape='',foe=null,body=null,wide=false,held=90,cheer=-1e9,loud=0;
   return{names:Object.keys(all),get name(){return name},get speaker(){return place&&place.speaker||null},
+    room(half){if(place&&place.room){place.room(half);last=-1e9}},
     set(n,size){const key=n+size.P;if(key===shape)return false;shape=key;name=n;sparks.count=0;if(place){S.remove(place.g);place.g.traverse(m=>{if(m.geometry&&m.geometry!==box)m.geometry.dispose();if(m.material){if(m.material.map&&m.material.map!==spotMap)m.material.map.dispose();m.material.dispose()}})}seated=[];place=all[n](size);S.add(place.g);last=-1e9;
       // the other player: two hands that hold the cards, as far apart as the cards need
       foe=[1,-1].map(d=>{const g=new THREE.Group(),a=arm({len:230,skin:'#b98160',...place.foe});a.fingers.forEach(f=>f.rotation.z=.5);a.rotation.set(0,size.P?1.42:1.12,0);g.add(a);g.name='foe';g.scale.set(d*.86,.86,.86);place.g.add(g);return g});wide=!size.P;body=torso(place.foe);body.name='torso';body.scale.setScalar(size.P?.84:1);place.g.add(body);yon=place.g.getObjectByName('yonder')||null;

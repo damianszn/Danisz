@@ -14,9 +14,16 @@ function put(html,shade){
   document.documentElement.lang=lang;screen.className='';Table.gloom(shade?.45:0);if(html===shown)return;shown=html;
   const f=document.activeElement?.dataset?.go;screen.innerHTML=html;if(f)screen.querySelector(`[data-go="${f}"]`)?.focus();Blocks.stir();dock();setTimeout(dock);
 }
+// A phone shows one part of a screen at a time, behind tabs, so that nothing has to scroll. All parts share one place: the panel never changes size.
+const small=matchMedia('(max-width:600px),(max-height:480px)'),phone=()=>small.matches,at={};
+function parts(key,list,buttons,cls=''){
+  const cur=list.some(p=>p[0]===at[key])?at[key]:list[0][0];
+  return`<div class="ph ${cls}"><div class="tabs" role="tablist">${list.map(([id,label])=>{clickers.set('tab-'+id,()=>{at[key]=id;game.scene.again()});return`<button type="button" role="tab" class="tab" data-go="tab-${id}" aria-selected="${id===cur}">${esc(label)}</button>`}).join('')}</div>
+    <section class="block panes">${list.map(([id,,html])=>`<div class="pane${id===cur?'':' off'}">${html}</div>`).join('')}</section><div class="acts">${buttons}</div></div>`;
+}
 // The code field is a page element of its own, so that typing survives a redraw. On the ranked screen it lies over its place in the panel.
 function dock(){
-  const p=document.getElementById('online-join-panel'),s=screen.querySelector('.slot');p.classList.toggle('docked',!!s);if(!s){p.style.cssText='';return}
+  const p=document.getElementById('online-join-panel'),s=screen.querySelector('.slot'),off=!!(s&&s.closest('.off'));p.classList.toggle('docked',!!s);p.classList.toggle('away',off);if(!s){p.style.cssText='';return}
   const r=s.getBoundingClientRect();p.style.cssText=`left:${r.left}px;top:${r.top}px;width:${r.width}px`;
 }
 addEventListener('resize',()=>requestAnimationFrame(dock));screen.addEventListener('scroll',dock,true);document.fonts&&document.fonts.ready.then(dock);
@@ -27,9 +34,9 @@ S.menu={
   create(){this.render()},
   render(){
     const go=(k,d)=>()=>game.scene.start(k,d),open=Resume.pending(),on=k=>open===k?{sub:t('resumeSub'),cls:'main'}:{};
-    put(`<div id="logo" role="heading" aria-level="1" aria-label="Danisz"></div><div class="grid six">
+    put(`<div id="logo" role="heading" aria-level="1" aria-label="Danisz"></div><div class="grid six${phone()?' few':''}">
       ${btn('ai',t('menuVsAI'),go('difficulty'),on('ai'))}${btn('ranked',t('menuRanked'),go('online-lobby',{ranked:true}))}
-      ${btn('online',t('menuOnline'),go('online-lobby',{ranked:false}),on('online'))}${btn('ffa',t('menuFFA'),null,{off:true,sub:t('comingSoon')})}
+      ${btn('online',t('menuOnline'),go('online-lobby',{ranked:false}),on('online'))}${phone()?'':btn('ffa',t('menuFFA'),null,{off:true,sub:t('comingSoon')})}
       ${btn('rules',t('rulesBtn'),go('rules'),{cls:'blue'})}${btn('tuto',t('tutorialBtn'),go('main',{learn:true}),{cls:'blue'})}</div>
       <div class="foot"><button type="button" data-go="priv">Hugin Corp™</button><span>${esc(t('lastUpdateLabel'))} ${LAST_UPDATE}</span></div>`);
     clickers.set('priv',()=>window.__openPrivacyPolicy&&window.__openPrivacyPolicy());
@@ -42,6 +49,9 @@ S.rules={
   create(){this.render()},
   render(){
     const img=r=>`<img src="voxel/cards/${RANK_TO_FILE[r]}" alt="${r}">`,same=(l,ok)=>`<span>${[...l].map(img).join('')}<b class="${ok?'':'no'}">${ok?'✓':'✗'}</b></span>`;
+    const play=`<p class="goal">${esc(t('rulesGoal'))}</p><ul>${t('rulesPlay').split('\n').map(l=>`<li>${esc(l)}</li>`).join('')}</ul><div class="same">${same('KKK3',1)}${same('KK3K',0)}</div><p>${esc(t('rulesCut'))}</p>`,
+      powers=`<div class="powers">${['2','3','10','A','7','8'].map(r=>`<div>${img(r)}<span>${esc(t('tutorialBubble'+r))}</span></div>`).join('')}</div><small>${esc(t('rulesJokers'))}</small>`;
+    if(phone())return put(back(()=>game.scene.start('menu'))+`<h1 data-vt="ice">${esc(t('rulesBtn'))}</h1>`+parts('rules',[['play',t('btnPlay'),play],['powers',t('rulesPowers'),powers]],'','rules'),true);
     put(back(()=>game.scene.start('menu'))+`<h1 data-vt="ice">${esc(t('rulesBtn'))}</h1><div class="setup rules"><section class="block"><p class="goal">${esc(t('rulesGoal'))}</p>
       <ul>${t('rulesPlay').split('\n').map(l=>`<li>${esc(l)}</li>`).join('')}</ul><div class="same">${same('KKK3',1)}${same('KK3K',0)}</div><p>${esc(t('rulesCut'))}</p></section>
       <div class="side"><section class="block"><h2>${esc(t('rulesPowers'))}</h2><div class="powers">${['2','3','10','A','7','8'].map(r=>`<div>${img(r)}<span>${esc(t('tutorialBubble'+r))}</span></div>`).join('')}</div><small>${esc(t('rulesJokers'))}</small></section>
@@ -56,6 +66,7 @@ function turns(rows,slow){
     const me=prof();
     const low=slow&&slow.tours>rows[0].tours?slow:null; // the longest win of all, just for fun
     const groups=[];for(const r of rows){const l=groups[groups.length-1];if(l&&l.rank===r.rank)l.names.push(r.pseudo);else groups.push({rank:r.rank,tours:r.tours,names:[r.pseudo]})}
+    if(phone())groups.splice(0,groups.length,...groups.filter((g,i)=>i<5||me&&g.names.includes(me.pseudo)));
     return`<div class="scroll"><table class="ranks"><tr><th></th><th>${esc(t('leaderboardColPseudo'))}</th><th>${esc(t('leaderboardColTurns'))}</th></tr>${groups.map(g=>`<tr${me&&g.names.includes(me.pseudo)?' class="me"':''}><td>${['🥇','🥈','🥉'][g.rank-1]||esc(g.rank)}</td><td>${esc(g.names.join(` ${t('leaderboardTieJoiner')} `))}</td><td>${esc(g.tours)}</td></tr>`).join('')}${low?`<tr class="low"><td>🐌</td><td><small>${esc(t('leaderboardLow'))}</small>${esc(low.pseudo)}</td><td>${esc(low.tours)}</td></tr>`:''}</table></div>`;
 }
 S.confirm={
@@ -69,8 +80,11 @@ S.confirm={
     return turns(this.rows,this.low)
       +(acc()&&acc().hasAccount()?'':`<p style="margin-top:12px;text-align:center;color:#aebbe6">${esc(t('leaderboardGuestMsg'))}</p>`);
   },
-  render(){put(back(()=>game.scene.start('difficulty'))+`<h1 data-vt="ice">${esc(t(LABEL[difficulty]))}</h1><div class="setup"><section class="block"><h2>🏆 ${esc(t('confirmLeaderboardTitle'))}</h2>${this.board()}</section>
-    <div class="side"><section class="block"><h2>${esc(t('confirmRulesTitle'))}</h2><ul>${t(LABEL[difficulty]+'Rules').split('\n').map(l=>`<li>${esc(l)}</li>`).join('')}</ul></section>${btn('deal',t('confirmDealBtn'),()=>game.scene.start('main'),{cls:'main'})}</div></div>`,true)}
+  render(){
+    const rules=`<ul>${t(LABEL[difficulty]+'Rules').split('\n').map(l=>`<li>${esc(l)}</li>`).join('')}</ul>`,deal=btn('deal',t('confirmDealBtn'),()=>game.scene.start('main'),{cls:'main'});
+    if(phone())return put(back(()=>game.scene.start('difficulty'))+`<h1 data-vt="ice">${esc(t(LABEL[difficulty]))}</h1>`+parts('confirm',[['rules',t('confirmRulesTitle'),rules],['board',t('confirmLeaderboardTitle'),this.board()]],deal),true);
+    put(back(()=>game.scene.start('difficulty'))+`<h1 data-vt="ice">${esc(t(LABEL[difficulty]))}</h1><div class="setup"><section class="block"><h2>🏆 ${esc(t('confirmLeaderboardTitle'))}</h2>${this.board()}</section>
+    <div class="side"><section class="block"><h2>${esc(t('confirmRulesTitle'))}</h2>${rules}</section>${deal}</div></div>`,true)}
 };
 S['online-lobby']={
   create(data){
@@ -113,30 +127,38 @@ S['online-lobby']={
   },
   board(){
     if(!this.ranked)return'';const me=prof(),rows=this.turns?this.turns.rows:this.turns===null?this.rows:null; // without the server's list of turns: the ranking by Elo
-    return`<section class="block"><h2>🏆 ${esc(t('confirmLeaderboardTitle'))}</h2>${this.turns&&rows.length?turns(rows,this.turns.low):!rows?`<p>${esc(t('leaderboardLoading'))}</p>`:!rows.length?`<p>${esc(t('leaderboardEmpty'))}</p>`
-      :`<div class="scroll"><table class="ranks"><tr><th></th><th>${esc(t('leaderboardColPseudo'))}</th><th>Elo</th></tr>${rows.map(r=>{const e=eloTier(r.elo);return`<tr${me&&me.pseudo===r.pseudo?' class="me"':''}><td>${['🥇','🥈','🥉'][r.rank-1]||esc(r.rank)}</td><td>${esc(r.pseudo)}</td><td style="color:${e.color}">${e.emoji} ${esc(r.elo)}</td></tr>`}).join('')}</table></div>`}</section>`},
+    const body=`${this.turns&&rows&&rows.length?turns(rows,this.turns.low):!rows?`<p>${esc(t('leaderboardLoading'))}</p>`:!rows.length?`<p>${esc(t('leaderboardEmpty'))}</p>`
+      :`<div class="scroll"><table class="ranks"><tr><th></th><th>${esc(t('leaderboardColPseudo'))}</th><th>Elo</th></tr>${(phone()?rows.slice(0,5):rows).map(r=>{const e=eloTier(r.elo);return`<tr${me&&me.pseudo===r.pseudo?' class="me"':''}><td>${['🥇','🥈','🥉'][r.rank-1]||esc(r.rank)}</td><td>${esc(r.pseudo)}</td><td style="color:${e.color}">${e.emoji} ${esc(r.elo)}</td></tr>`}).join('')}</table></div>`}`;
+    return phone()?body:`<section class="block"><h2>🏆 ${esc(t('confirmLeaderboardTitle'))}</h2>${body}</section>`},
   // the three best by Elo, each on a step with their name on their own banner
   podium(){const L=this.rows||[];return`<div class="podium">${[1,0,2].map(i=>{const p=L[i],e=p&&eloTier(p.elo);return`<div class="p${i+1}">${p?`<span data-wear="${esc(p.banner||'')}">${esc(p.pseudo)}</span>`:'<span>?</span>'}<b>${['🥇','🥈','🥉'][p?Math.min(p.rank,3)-1:i]}<small${p?` style="color:${e.color}"`:''}>${p?esc(p.elo):'-'}</small></b></div>`}).join('')}</div>`},
   render(){
     const top=back(()=>{this.stop();game.scene.start('menu')})+`<h1 data-vt="ice">${esc(t(this.ranked?'menuRanked':'onlineLobbyTitle'))}</h1>`;
-    if(!(acc()&&acc().hasAccount()))return put(top+`<div class="block"><p>${esc(t('onlineNeedsAccountMsg'))}</p></div>`+this.board());
+    if(!(acc()&&acc().hasAccount()))return put(top+`<div class="block"><p>${esc(t('onlineNeedsAccountMsg'))}</p></div>`+(phone()?'':this.board()));
     let info='',body='';const me=prof();
     if(this.mode!=='matched'){
       if(this.online!==null&&this.waiting!==null)info+=`<p>${esc(t('onlineStatsLine',{online:this.online,queue:this.waiting}))}</p>`;
       if(this.ranked&&me){const e=eloTier(me.elo);info+=`<p style="color:${e.color}">${e.emoji} ${esc(t(e.key))} · ${esc(t('accountEloLabel',{elo:me.elo}))}</p>`}
     }
     const cancel=()=>btn('cancel',t('btnCancel'),()=>this.cancel(),{cls:'blue'});
+    const fit=()=>{for(const e of screen.querySelectorAll('.podium [data-wear]')){Wares.wear(e,e.dataset.wear,undefined,true);const r=document.createRange();r.selectNodeContents(e);for(let n=22;n>10&&(e.style.fontSize=n+'px',r.getBoundingClientRect().width>e.clientWidth-5);n--);}};
+    const live=this.online!==null&&this.waiting!==null?`<p class="live">${esc(t('onlineStatsLine',{online:this.online,queue:this.waiting}))}</p>`:'',err=this.error?`<p class="err">${esc(this.error)}</p>`:'';
+    if(this.mode==='choice'&&phone()&&(me||!this.ranked)){
+      const mine=me&&eloTier(me.elo),go=btn('queue',t('onlineQueueBtn'),()=>this.queue(),{cls:'main'})+btn('invite',t('onlineCreateBtn'),()=>this.invite());
+      const play=`${this.ranked?`<div class="mine"><span>${mine.emoji} ${esc(t(mine.key))}</span><b style="color:${mine.color}">${esc(me.elo)}</b></div>`:''}${live}<div class="slot"></div>${err}`;
+      if(!this.ranked)return put(top+`<div class="ph"><section class="block">${play}</section><div class="acts">${go}</div></div>`,true);
+      put(top+parts('ranked',[['play',t('btnPlay'),play],['turns',t('leaderboardColTurns'),this.board()],['elo','Elo',this.podium()]],go),true);return fit()}
     if(this.mode==='choice'&&this.ranked&&me){ // laid out like the screen before a match against the AI
       const mine=eloTier(me.elo);
       put(top+`<div class="setup arena">${this.board()}<div class="side"><section class="block rank"><h2>${mine.emoji} ${esc(t(mine.key))}<b style="color:${mine.color}">${esc(me.elo)}</b></h2>
         ${this.podium()}
         ${this.online!==null&&this.waiting!==null?`<p class="live">${esc(t('onlineStatsLine',{online:this.online,queue:this.waiting}))}</p>`:''}<div class="slot"></div>${this.error?`<p class="err">${esc(this.error)}</p>`:''}</section>
-        <div class="pair">${btn('invite',t('onlineCreateBtn'),()=>this.invite())}${btn('queue',t('onlineQueueBtn'),()=>this.queue(),{cls:'main'})}</div></div></div>`,true);for(const e of screen.querySelectorAll('.podium [data-wear]')){Wares.wear(e,e.dataset.wear,undefined,true);const r=document.createRange();r.selectNodeContents(e);for(let n=22;n>10&&(e.style.fontSize=n+'px',r.getBoundingClientRect().width>e.clientWidth-5);n--);}return}
+        <div class="pair">${btn('invite',t('onlineCreateBtn'),()=>this.invite())}${btn('queue',t('onlineQueueBtn'),()=>this.queue(),{cls:'main'})}</div></div></div>`,true);fit();return}
     if(this.mode==='choice')body=`<div class="lobby">${btn('queue',t('onlineQueueBtn'),()=>this.queue(),{cls:'main'})}${btn('invite',t('onlineCreateBtn'),()=>this.invite())}</div>${this.error?`<p class="err">${esc(this.error)}</p>`:''}<div class="room"></div>`;
     else if(this.mode==='searching')body=`<p>${esc(t('onlineSearching'))}</p>${cancel()}`;
     else if(this.mode==='waiting-invite')body=`<div class="block" style="text-align:center"><p>${esc(t('onlineWaitingTitle'))}</p><p>${esc(t('onlineYourCode'))}</p><p class="code">${esc(this.code)}</p></div>${cancel()}`;
     else body=`<h1 data-vt="ice">${esc(t('onlineMatchedMsg'))}</h1>`;
-    put(top+info+body);
+    put(top+(phone()&&this.mode==='waiting-invite'?'':info)+body);
   }
 };
 S['vs-intro']={
@@ -199,7 +221,7 @@ for(const[key,s]of Object.entries(S)){
 game={
   input:{enabled:true},
   scale:{resize(){Table.resize();if(now&&now!=='main')S[now].render()}},
-  scene:{
+  scene:{again(){if(now)S[now].render()},
     isActive:k=>now===k,getScene:k=>S[k],
     start(k,d){if((k==='difficulty'||k==='confirm'||k==='online-lobby'||k==='main'&&!window.__onlineMatch&&!(d&&(d.learn||d.saved)))&&Resume.pending())k='resume'; // first finish what is open
       const old=now;now=k;turn++;if(old&&S[old].shutdown)S[old].shutdown();shown='';if(k!=='menu')Table.noLogo();Blocks.fresh();
@@ -221,5 +243,12 @@ function musicSwitch(){
   b.id='music-toggle-btn';b.type='button';document.getElementById('sfx-toggle-btn').after(b);b.onclick=()=>{Music.setOff(!Music.off);show()};
   const was=window.__applyLang;window.__applyLang=l=>{was(l);show()};show();
 }
-addEventListener('DOMContentLoaded',()=>{motionSwitch();musicSwitch();const all=location.hash==='#effects';if(!all)Table.leave();game.scene.start(all?'effects':Resume.anyOnline()||Resume.ai()?'resume':'menu');if(document.fonts)document.fonts.ready.then(()=>game.scale.resize())});
+// The shop and the wardrobe on a phone: one shelf at a time.
+function shelves(pre){
+  const body=document.getElementById(pre+'-body'),keys=['banner','deck','bg'],heads=['banners','cards','bg'].map(k=>document.getElementById(`${pre}-section-${k}`)),bar=document.createElement('div');bar.className='tabs';body.before(bar);
+  const all=[...body.children],groups=heads.map((h,i)=>{const a=all.indexOf(h),b=i<2?all.indexOf(heads[i+1]):all.length;return all.slice(a,b)});
+  const show=n=>{groups.forEach((g,i)=>{g.forEach(e=>e.classList.toggle('off-tab',i!==n));bar.children[i].setAttribute('aria-selected',String(i===n))});body.parentElement.scrollTop=0};
+  heads.forEach((h,i)=>{const b=document.createElement('button');b.type='button';b.className='tab';b.onclick=()=>{sfxClick();show(i)};bar.append(b);const name=()=>b.textContent=h.textContent;new MutationObserver(name).observe(h,{childList:true,characterData:true,subtree:true});name()});show(0);
+}
+addEventListener('DOMContentLoaded',()=>{shelves('shop');shelves('personalize');if(!document.fullscreenEnabled&&!document.webkitFullscreenEnabled)document.body.classList.add('nofs');motionSwitch();musicSwitch();const all=location.hash==='#effects';if(!all)Table.leave();game.scene.start(all?'effects':Resume.anyOnline()||Resume.ai()?'resume':'menu');if(document.fonts)document.fonts.ready.then(()=>game.scale.resize())});
 }
