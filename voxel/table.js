@@ -397,7 +397,8 @@ function runClock(){
     dirty=shade=true}
   const f=left/TURN,mark=Math.ceil(f*240);if(mark!==sandAt){sandAt=mark;pour(f,left>0)}
   if(e.dataset.s!==sec+''){e.dataset.s=sec;e.textContent=sec;e.classList.toggle('hurry',sec<=10)}
-  if(e.hidden||dirty){e.hidden=false;pin.set(x,0,turnG.position.z+(P?40:54)).project(C);e.style.transform=`translate(${((pin.x+1)/2*VW).toFixed(1)}px,${((1-pin.y)/2*VH).toFixed(1)}px) translate(-50%,-50%)`}
+  if(sec>10){if(!e.hidden){e.hidden=true;dirty=true}} // the sand says enough until the last ten seconds
+  else if(e.hidden||dirty){e.hidden=false;pin.set(x,0,turnG.position.z+(P?40:54)).project(C);e.style.transform=`translate(${((pin.x+1)/2*VW).toFixed(1)}px,${((1-pin.y)/2*VH).toFixed(1)}px) translate(-50%,-50%)`}
   if(clock.who==='player'&&sec<=10&&sec<lastTick+1&&sec>0){lastTick=sec-1;try{sfxTone(sec<=3?880:660,.05,'square',0,.035)}catch(e){}}
   if(now>=clock.fire)timeUp();
 }
