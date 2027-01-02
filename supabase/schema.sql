@@ -366,3 +366,86 @@ revoke all on function public.purchase_card_deck(text) from public;
 revoke all on function public.equip_card_deck(text) from public;
 grant execute on function public.purchase_card_deck(text) to authenticated;
 grant execute on function public.equip_card_deck(text) to authenticated;
+
+/* =========================================================
+   Lieux autour de la table (cosmetique, boutique) : voir BACKGROUND_CATALOG
+   dans index.html et voxel/places.js. Meme modele que les jeux de cartes.
+   A coller dans Supabase > SQL Editor ; peut etre relance sans risque.
+   ========================================================= */
+
+alter table public.profiles add column if not exists owned_backgrounds text[] not null default '{}';
+alter table public.profiles add column if not exists equipped_background text;
+
+create or replace function public.purchase_background(p_background_id text)
+returns table(new_currency integer, owned_backgrounds text[])
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_price integer;
+  v_currency integer;
+  v_owned text[];
+begin
+  if v_uid is null then
+    raise exception 'not authenticated';
+  end if;
+
+  v_price := case p_background_id
+    when 'tavern' then 60
+    when 'bar' then 80
+    else null
+  end;
+  if v_price is null then
+    raise exception 'unknown_background';
+  end if;
+
+  -- Alias "p" partout ci-dessous : meme raison que purchase_banner()
+  -- plus haut (colonne de sortie owned_backgrounds en collision avec la
+  -- variable PL/pgSQL implicite du meme nom -- erreur 42702 ambiguous).
+  select p.currency, p.owned_backgrounds into v_currency, v_owned from public.profiles p where p.id = v_uid;
+  if v_owned @> array[p_background_id] then
+    raise exception 'already_owned';
+  end if;
+  if v_currency < v_price then
+    raise exception 'not_enough_currency';
+  end if;
+
+  update public.profiles p
+  set currency = p.currency - v_price, owned_backgrounds = array_append(p.owned_backgrounds, p_background_id)
+  where p.id = v_uid;
+
+  select p.currency, p.owned_backgrounds into v_currency, v_owned from public.profiles p where p.id = v_uid;
+  return query select v_currency, v_owned;
+end;
+$$;
+
+-- Equipe (ou retire, p_background_id null) un lieu DEJA possede.
+create or replace function public.equip_background(p_background_id text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_owned text[];
+begin
+  if v_uid is null then
+    raise exception 'not authenticated';
+  end if;
+  if p_background_id is not null then
+    select owned_backgrounds into v_owned from public.profiles where id = v_uid;
+    if not (v_owned @> array[p_background_id]) then
+      raise exception 'not_owned';
+    end if;
+  end if;
+  update public.profiles set equipped_background = p_background_id where id = v_uid;
+end;
+$$;
+
+revoke all on function public.purchase_background(text) from public;
+revoke all on function public.equip_background(text) from public;
+grant execute on function public.purchase_background(text) to authenticated;
+grant execute on function public.equip_background(text) to authenticated;

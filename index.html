@@ -13,7 +13,7 @@
 <link rel="apple-touch-icon" href="voxel/card-192.png?v=9cd007c1">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>const Phaser={Display:{Color:{HexStringToColor(h){const n=parseInt(h.slice(1),16);return{red:n>>16,green:n>>8&255,blue:n&255,color:n}}}}};</script>
-<script src="js/account.js?v=9b485b99"></script>
+<script src="js/account.js?v=54e8caf7"></script>
 <script src="js/online.js?v=ae29dcdf"></script>
 <style>
   html,body{margin:0;padding:0;background:#2e4928;overflow:hidden;font-family:'VT323',monospace;}
@@ -579,7 +579,7 @@
     50%{ transform:rotate(90deg); }
   }
 </style>
-<link rel="stylesheet" href="voxel/voxel.css?v=a2d77bea">
+<link rel="stylesheet" href="voxel/voxel.css?v=aac34f20">
 </head>
 <body>
 <div id="game-container"></div>
@@ -1092,13 +1092,14 @@ const I18N = {
     deckNameDefaultGreen: "Éclat Vert",
     deckNameDefaultGold: "Éclat Doré",
     deckNameCards2Sobre: "Sobre",
-    bgNameBlackWhite: "Noir & Blanc",
+    bgNameTavern: "Taverne",
+    bgNameBar: "Bar de nuit",
     toastDansEarned: "+{n} dan(s) 🪙",
     accountPersonalizeBtn: "🎨 Personnalisations",
     personalizeTitle: "Personnalisations",
     personalizeNoBanner: "Aucune",
     personalizeDefaultDeck: "Deck par défaut",
-    personalizeDefaultBg: "Fond par défaut",
+    personalizeDefaultBg: "Banc du parc",
     turnsSubtitle: "en {n} tours",
     diffTitle: "Choisis la difficulte",
     diffEasy: "Facile",
@@ -1301,13 +1302,14 @@ const I18N = {
     deckNameDefaultGreen: "Groene Gloed",
     deckNameDefaultGold: "Gouden Gloed",
     deckNameCards2Sobre: "Sober",
-    bgNameBlackWhite: "Zwart & Wit",
+    bgNameTavern: "Taverne",
+    bgNameBar: "Nachtbar",
     toastDansEarned: "+{n} dan(s) 🪙",
     accountPersonalizeBtn: "🎨 Personalisatie",
     personalizeTitle: "Personalisatie",
     personalizeNoBanner: "Geen",
     personalizeDefaultDeck: "Standaarddeck",
-    personalizeDefaultBg: "Standaardachtergrond",
+    personalizeDefaultBg: "Parkbank",
     turnsSubtitle: "in {n} beurten",
     diffTitle: "Kies moeilijkheidsgraad",
     diffEasy: "Makkelijk",
@@ -1510,13 +1512,14 @@ const I18N = {
     deckNameDefaultGreen: "Zielony Blask",
     deckNameDefaultGold: "Złoty Blask",
     deckNameCards2Sobre: "Skromne",
-    bgNameBlackWhite: "Czarno-białe",
+    bgNameTavern: "Tawerna",
+    bgNameBar: "Nocny bar",
     toastDansEarned: "+{n} dan 🪙",
     accountPersonalizeBtn: "🎨 Personalizacje",
     personalizeTitle: "Personalizacje",
     personalizeNoBanner: "Brak",
     personalizeDefaultDeck: "Domyślna talia",
-    personalizeDefaultBg: "Domyślne tło",
+    personalizeDefaultBg: "Ławka w parku",
     turnsSubtitle: "w {n} tur",
     diffTitle: "Wybierz poziom trudnosci",
     diffEasy: "Latwy",
@@ -1719,13 +1722,14 @@ const I18N = {
     deckNameDefaultGreen: "Green Shine",
     deckNameDefaultGold: "Golden Shine",
     deckNameCards2Sobre: "Sober",
-    bgNameBlackWhite: "Black & White",
+    bgNameTavern: "Tavern",
+    bgNameBar: "Night bar",
     toastDansEarned: "+{n} dan(s) 🪙",
     accountPersonalizeBtn: "🎨 Personalization",
     personalizeTitle: "Personalization",
     personalizeNoBanner: "None",
     personalizeDefaultDeck: "Default deck",
-    personalizeDefaultBg: "Default background",
+    personalizeDefaultBg: "Park bench",
     turnsSubtitle: "in {n} turns",
     diffTitle: "Choose difficulty",
     diffEasy: "Easy",
@@ -2705,13 +2709,12 @@ const CARD_DECK_CATALOG = [
 ];
 function getCardDeck(id){ return id ? CARD_DECK_CATALOG.find(d=>d.id===id) || null : null; }
 
-// Catalogue des fonds de table (boutique) : PAS ENCORE FONCTIONNEL (aucune
-// image reelle derriere, aucune colonne/RPC serveur -- voir purchase_banner/
-// purchase_card_deck pour le modele complet une fois pret). Juste affiche
-// dans la section "Fonds" de la boutique, bouton desactive, pour previsualiser
-// la structure avant de construire le vrai asset.
+// Lieux autour de la table (boutique), dessines par voxel/places.js. Prix verifies
+// cote serveur, voir purchase_background() dans schema.sql. Le banc du parc est
+// gratuit pour tout le monde. Chacun voit son propre lieu, meme en ligne.
 const BACKGROUND_CATALOG = [
-  { id:'bw', nameKey:'bgNameBlackWhite', price:50 }
+  { id:'tavern', nameKey:'bgNameTavern', price:60 },
+  { id:'bar',    nameKey:'bgNameBar',    price:80 }
 ];
 
 // Ordre d'affichage commun a la boutique ET a l'ecran "Personnalisations"
@@ -2938,8 +2941,8 @@ function sfxDefeat(){
 <script src="voxel/fonts/glyphs.js?v=128e5a54"></script>
 <script src="voxel/blocks.js?v=9a20314c"></script>
 <script src="voxel/wares.js?v=73bedb5a"></script>
-<script src="voxel/places.js?v=bf482f83"></script>
-<script src="voxel/table.js?v=db1cf15b"></script>
+<script src="voxel/places.js?v=ca220a16"></script>
+<script src="voxel/table.js?v=7ee5703b"></script>
 <script src="voxel/scenes.js?v=82bbeb01"></script>
 <script>
 let __resizeSettleTimer = null;
@@ -3603,6 +3606,10 @@ window.__updateLangPopup(lang);
 
   setGuestMode('signup');
   if(window.DaniszAccount) window.DaniszAccount.onChange(refreshAccountUI);
+  if(window.DaniszAccount) window.DaniszAccount.onChange(()=>{
+    const p = window.DaniszAccount.getState().profile;
+    Table.setPlace(p && p.equipped_background);
+  });
   refreshAccountUI();
 
   const prevApplyLang = window.__applyLang;
@@ -3869,21 +3876,27 @@ window.__updateLangPopup(lang);
     });
   }
 
-  // Fonds de table (BACKGROUND_CATALOG) : PAS ENCORE FONCTIONNEL (voir la
-  // definition du catalogue plus haut dans le script principal) -- affiche
-  // juste la structure/le prix, bouton toujours desactive ("Bientot"),
-  // jamais d'appel serveur ici tant qu'aucune image/RPC reelle n'existe.
+  // Lieux autour de la table (BACKGROUND_CATALOG), memes etats que les jeux de cartes.
   function renderBackgroundGrid(){
+    const state = window.DaniszAccount ? window.DaniszAccount.getState() : {profile:null};
+    const profile = state.profile;
     bgGridEl.innerHTML = '';
+    // Tant que schema.sql n'est pas a jour cote serveur, la vente reste fermee.
+    const soon = !!profile && !('owned_backgrounds' in profile);
+    bgSoonEl.hidden = !soon;
     byPrice(BACKGROUND_CATALOG).forEach(bg=>{
+      const owned = !!(profile && profile.owned_backgrounds && profile.owned_backgrounds.includes(bg.id));
+      const equipped = !!(profile && profile.equipped_background === bg.id);
+
       const card = document.createElement('div');
-      card.className = 'shop-banner-card shop-item-disabled';
+      card.className = 'shop-banner-card';
 
       const preview = document.createElement('div');
-      preview.className = 'shop-banner-preview';
-      preview.style.background = '#3a3a3a';
-      preview.style.color = '#f2ead9';
-      preview.textContent = '🖼️';
+      preview.className = 'shop-banner-preview place';
+      const img = document.createElement('img');
+      img.src = `voxel/places/${bg.id}.jpg`;
+      img.alt = t(bg.nameKey);
+      preview.appendChild(img);
       card.appendChild(preview);
 
       const name = document.createElement('div');
@@ -3893,13 +3906,43 @@ window.__updateLangPopup(lang);
 
       const price = document.createElement('div');
       price.className = 'shop-banner-price';
-      price.textContent = `${bg.price} 🪙`;
+      price.textContent = owned ? '' : `${bg.price} 🪙`;
       card.appendChild(price);
 
       const btn = document.createElement('button');
-      btn.className = 'shop-banner-btn';
-      btn.disabled = true;
-      btn.textContent = t('shopSoonBtn');
+      if(soon){
+        btn.className = 'shop-banner-btn';
+        btn.disabled = true;
+        btn.textContent = t('shopSoonBtn');
+      } else if(equipped){
+        btn.className = 'shop-banner-btn equipped unequip';
+        btn.textContent = t('shopUnequipBtn');
+        btn.addEventListener('click', async ()=>{
+          btn.disabled = true;
+          const res = await window.DaniszAccount.equipBackground(null);
+          if(res.error){ showMsg(t('shopError')); btn.disabled = false; return; }
+          renderBackgroundGrid();
+        });
+      } else if(owned){
+        btn.className = 'shop-banner-btn';
+        btn.textContent = t('shopEquipBtn');
+        btn.addEventListener('click', async ()=>{
+          btn.disabled = true;
+          const res = await window.DaniszAccount.equipBackground(bg.id);
+          if(res.error){ showMsg(t('shopError')); btn.disabled = false; return; }
+          renderBackgroundGrid();
+        });
+      } else {
+        btn.className = 'shop-banner-btn';
+        btn.textContent = t('shopBuyBtn');
+        btn.addEventListener('click', async ()=>{
+          btn.disabled = true;
+          const res = await window.DaniszAccount.purchaseBackground(bg.id);
+          if(res.error){ showMsg(t(bannerErrorKey(res.error))); btn.disabled = false; return; }
+          renderCurrency();
+          renderBackgroundGrid();
+        });
+      }
       card.appendChild(btn);
 
       bgGridEl.appendChild(card);
@@ -4100,26 +4143,29 @@ window.__updateLangPopup(lang);
       deckGridEl.appendChild(card);
     });
 
-    // Fond de table : pas encore fonctionnel (voir BACKGROUND_CATALOG plus
-    // haut, aucun asset/RPC reel) -- juste l'option "par defaut", toujours
-    // active puisqu'il n'y a rien d'autre a choisir pour l'instant.
+    // Le banc du parc en premier, gratuit, puis les lieux achetes.
     bgGridEl.innerHTML = '';
-    const defaultBgCard = document.createElement('div');
-    defaultBgCard.className = 'shop-banner-card';
-    const bgPreview = document.createElement('div');
-    bgPreview.className = 'shop-banner-preview';
-    bgPreview.textContent = '🖼️';
-    defaultBgCard.appendChild(bgPreview);
-    const bgName = document.createElement('div');
-    bgName.className = 'shop-banner-price';
-    bgName.textContent = t('personalizeDefaultBg');
-    defaultBgCard.appendChild(bgName);
-    const bgBtn = document.createElement('button');
-    bgBtn.className = 'shop-banner-btn equipped';
-    bgBtn.textContent = t('shopEquippedLabel');
-    bgBtn.disabled = true;
-    defaultBgCard.appendChild(bgBtn);
-    bgGridEl.appendChild(defaultBgCard);
+    const ownedPlaces = (profile && profile.owned_backgrounds) || [];
+    [{ id:null, nameKey:'personalizeDefaultBg' }, ...byPrice(BACKGROUND_CATALOG).filter(b=>ownedPlaces.includes(b.id))].forEach(bg=>{
+      const equipped = ((profile && profile.equipped_background) || null) === bg.id;
+      const card = document.createElement('div');
+      card.className = 'shop-banner-card';
+      const preview = document.createElement('div');
+      preview.className = 'shop-banner-preview place';
+      const img = document.createElement('img');
+      img.src = `voxel/places/${bg.id || 'bench'}.jpg`;
+      img.alt = '';
+      preview.appendChild(img);
+      card.appendChild(preview);
+      const name = document.createElement('div');
+      name.className = 'shop-banner-price';
+      name.textContent = t(bg.nameKey);
+      card.appendChild(name);
+      card.appendChild(equipButton(equipped,
+        ()=>window.DaniszAccount.equipBackground(bg.id),
+        ()=>window.DaniszAccount.equipBackground(null)));
+      bgGridEl.appendChild(card);
+    });
   }
 
   function refreshTexts(){

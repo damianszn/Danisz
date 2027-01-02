@@ -590,10 +590,11 @@ el.onkeydown=e=>{
 let tx=0,tz=0,fit={d:1200,ph:1,tz:0},near=0,nearTo=0,shade=true;
 // 0 is the slow view behind the menus, 1 is the view for playing.
 let gloomNow=0,gloomTo=0;function gloom(v){if(v!==gloomTo){gloomTo=v;dirty=true}}
-// Where the table stands. For now the address chooses it: #tavern, #bar or #park.
-const places=Places.make(S);let placeName='tavern';try{placeName=localStorage.getItem('danisz_place')||placeName}catch(e){}
-const fromHash=()=>{const h=location.hash.slice(1);if(!Places.names.includes(h))return;setPlace(h)};
-function setPlace(n){placeName=Places.names.includes(n)?n:'tavern';try{localStorage.setItem('danisz_place',placeName)}catch(e){}if(board){const back=places.set(placeName,{P,HX,HZ});if(back)R.setClearColor(back);dirty=shade=true}}
+// Where the table stands: the bench in the park, or a place from the shop. Everyone sees their own.
+// An address that ends in #bench, #tavern or #bar shows that place, whatever you own, to look at it.
+const places=Places.make(S);let placeName='bench',looking=null;
+const fromHash=()=>{const h=location.hash.slice(1);looking=Places.names.includes(h)?h:null;setPlace(placeName)};
+function setPlace(n){placeName=Places.names.includes(n)?n:'bench';if(board){const back=places.set(looking||placeName,{P,HX,HZ});if(back)R.setClearColor(back);dirty=shade=true}}
 addEventListener('hashchange',fromHash);
 function look(){
   const e=smooth(near),sway=still?.3:Math.sin(now/5200)*.38,a=sway*(1-e),p=fit.ph*e+.66*(1-e),d=fit.d*(e+(P?.82:.72)*(1-e));
