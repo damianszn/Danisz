@@ -79,12 +79,13 @@ function stander(floor,{coat,legs,shoes='#17141c',hair='#2a2026',skin='#c98d68',
   g.step=(t,on)=>{L.forEach((m,i)=>{m.rotation.z=on?Math.sin(t*6+i*Math.PI)*.5:0});up.position.y=on?Math.abs(Math.sin(t*6))*5:Math.sin(t*1.3+g.position.x)*1.5};return g;
 }
 // A cigarette held between the first two fingers. `tip` is where it burns.
-function smoke(m){
+function smoke(m,lift){
   const c=solid([[-20,-3,0,46,6,6,'#f4efe4'],[9,-3,0,14,6,6,'#d9954f']]),tip=new THREE.Object3D(),v=new THREE.Vector3();tip.position.x=-43;c.add(tip);m.fingers[0].position.z=-19.5;m.fingers[1].position.z=-4;m.fingers[2].position.z=6.5;m.add(c);
-  // `d` brings it to the lips: it then points straight away from the face, whichever way the hand is turned
-  const X1=new THREE.Vector3(1,0,0),Z1=new THREE.Vector3(0,0,1),q0=new THREE.Quaternion(),q1=new THREE.Quaternion(),lips=new THREE.Vector3(),way=new THREE.Vector3();
-  return(tap,d=0)=>{m.fingers.forEach((f,i)=>f.rotation.z=i<2?.12:.75+i*.08);c.position.set(-38,11,-11.8);q0.setFromAxisAngle(Z1,-.55+tap*.85);
-    if(d){m.updateMatrix();const inv=m.matrix.clone().invert();lips.set(104,151,0).applyMatrix4(inv);way.set(.99,-.12,0).transformDirection(inv);q1.setFromUnitVectors(X1,way);q0.slerp(q1,d);c.position.lerp(lips.addScaledVector(way,-15),d)}c.quaternion.copy(q0);
+  // `d` brings it to the lips: it stays between the same fingers and only turns there, and the hand itself goes the last bit of the way
+  const X1=new THREE.Vector3(1,0,0),Z1=new THREE.Vector3(0,0,1),q0=new THREE.Quaternion(),q1=new THREE.Quaternion(),way=new THREE.Vector3(.99,-.12,0),held=new THREE.Vector3(-38,11,-11.8),near=new THREE.Vector3(104,151,0).addScaledVector(way,-15);
+  lift(m,1);m.updateMatrix();near.sub(held.clone().applyMatrix4(m.matrix));q1.setFromUnitVectors(X1,way.transformDirection(m.matrix.clone().invert()));lift(m,0);
+  return(tap,d=0)=>{m.fingers.forEach((f,i)=>f.rotation.z=i<2?.12:.75+i*.08);c.position.copy(held);q0.setFromAxisAngle(Z1,-.55+tap*.85);
+    if(d){q0.slerp(q1,d);m.position.addScaledVector(near,d)}c.quaternion.copy(q0);
     m.updateWorldMatrix(true,true);return tip.getWorldPosition(v)};
 }
 // The other player's body, behind the cards: chest, shoulders, collar and head. They sit close to the table, so it is mostly the chest you see.
@@ -168,7 +169,7 @@ function bar({P,HX}){
   if(P)glass.position.set(162,T,-312);else{
     L=sitter(-1,E,22,{coat:'#1c1e2b',skin:'#c08a67',hair:'#3a3236',cuff:'#ebe8ee',watch:true,shirt:'#ebe8ee',wide:220});
     R=sitter(1,E,30,{coat:'#571c34',skin:'#a87352',hair:'#17110f',nails:'#c2263f',ring:2,cuff:'#d8b14a',wide:216,shirt:'#1a1016'});g.add(L.g,R.g);
-    cig=smoke(L.a);
+    cig=smoke(L.a,L.lift);
     s.push([M+26,T,138-256-98,88,3,88,'#15171f'],[M+26,T+3,-216,76,.5,76,'#8a6a34'],[M+26,T+3.2,-216,70,.6,70,'#15171f']);
     // chips: fixed stacks, and one that plays in her fingers
     const col=['#b5283c','#e6e0e8','#22304f','#2c6b57'];for(const[i,a,b,n]of[[0,M-2,6,6],[1,M+26,30,9],[2,M-4,46,3],[3,M+24,-14,4]])for(let q=0;q<n;q++)s.push(...disc(a+rnd(i,q)*2,T+q*5,b+rnd(q,i)*2,15,4.4,q%3===2?'#e6e0e8':col[i],{u:5}));
@@ -215,7 +216,7 @@ function mastiff(floor){
   g.rear=(q,x,z)=>{const a=.87*q,e=1.25*(66*Math.cos(a));g.rotation.z=-a;g.position.set(x,floor+1.25*66*Math.sin(a)+q*26,z+e);[0,1].forEach(i=>{legs[i].rotation.z=-1.38*q;legs[i].position.z=(i?1:-1)*(28+24*q)});legs[2].rotation.z=legs[3].rotation.z=a*.8;head.rotation.z=a-.5*q;head.position.x=-118+22*q};
   return g;
 }
-const BARS=[['#d95763','#e0a93e'],['#3fb6c9','#8a63e0']]; // the speaker's lights, one pair for each tune
+const BARS=[['#d95763','#e0a93e'],['#3fb6c9','#8a63e0'],['#7ec850','#f2efe2']]; // the speaker's lights, one pair for each tune
 // Letters cut into the wood with a knife: every stroke is a groove, deepest in the middle, with one side in the light.
 const CUTS=[[[0,-.04,0,1.04],[-.12,0,.5,0],[.5,0,.88,.3],[.88,.3,.88,.7],[.88,.7,.5,1],[.5,1,-.12,1]],[[.9,.16,.45,0],[.45,0,.04,.24],[.04,.24,.86,.72],[.86,.72,.45,1],[.45,1,-.02,.84]],[[-.04,0,.9,0],[.86,-.02,.02,1.02],[0,1,.96,1]]];
 function carved(x,y,x0,y0,h){
@@ -268,7 +269,7 @@ function bench({P,HX}){
   if(!P){
     L=sitter(-1,E,26,{coat:'#5c606b',skin:'#c3906e',hair:'#4a3326',cuff:'#4a4e58',legs:'#2a3346',shoes:'#d9d6ce',wide:222});
     R=sitter(1,E,30,{coat:'#1d1f27',skin:'#8a5a3e',hair:'#17110f',cuff:'#14151b',legs:'#1d1f27',shoes:'#b9bcc6',stripes:'#e6e6ea',wide:216});g.add(L.g,R.g);
-    mine=phone(52,100);mine.rotation.order='YXZ';cig=smoke(R.a);crisp=solid([[0,0,0,16,3,13,'#e5b04a'],[0,3,0,9,1,7,'#f3cd78']]);g.add(crisp);
+    mine=phone(52,100);mine.rotation.order='YXZ';cig=smoke(R.a,R.lift);crisp=solid([[0,0,0,16,3,13,'#e5b04a'],[0,3,0,9,1,7,'#f3cd78']]);g.add(crisp);
     // a small speaker, a lighter, keys
     bt=[M-5,-226];s.push([bt[0]+8,T+.1,bt[1]-6,104,.5,46,dark],[bt[0],T,bt[1],98,40,40,'#23262f'],[bt[0],T+40,bt[1],84,4,28,'#2f333e'],[bt[0]-51,T+5,bt[1],5,30,30,'#3b404d'],[bt[0]+51,T+5,bt[1],5,30,30,'#3b404d'],[bt[0]-14,T+44,bt[1],7,1,2,'#c9ccd6'],[bt[0]+14,T+44,bt[1],7,1,2,'#c9ccd6'],[bt[0]+14,T+44,bt[1],2,1.2,7,'#c9ccd6']);
     s.push([-M+2,T,-92,12,8,30,'#d9a23c'],[-M+2,T,-110,12,8,7,'#b9bcc6'],...disc(-M-34,T,-226,13,2.5,'#c3c8d1',{inner:9,u:3}),[-M-22,T+.5,-212,8,2.5,26,'#d8b14a'],[-M-42.6,T+.5,-208,8,2.5,26,'#b9bcc6']);

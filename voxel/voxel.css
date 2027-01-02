@@ -184,3 +184,8 @@ table.ranks td:first-child{width:34px;text-align:center}table.ranks :is(td,th):l
 #nClock{font-size:26px}@media(max-aspect-ratio:17/20){#nClock{font-size:20px}}
 
 table.ranks .low td{border-top:2px dashed #4a5688;color:#ffb0a0;padding-top:6px}table.ranks .low small{display:block;font-size:15px;color:#aebbe6}
+
+/* ranked: the two buttons beside the ranking, or above it on a phone */
+.arena{display:grid;gap:16px;justify-items:center;width:100%;flex:none}.block.elo{width:min(440px,100%);overflow:auto}.arena .block.elo{max-height:max(150px,calc(100vh - 500px))}table.ranks .elo,table.ranks td:last-child{white-space:nowrap}table.ranks .me td:nth-child(2){color:var(--tan)}
+@media(min-aspect-ratio:1/1){.arena{grid-template-columns:min(360px,44%) min(440px,52%);justify-content:center;align-items:start}.arena .block.elo{width:100%;max-height:calc(100vh - 362px)}}
+@media(max-height:480px){.arena .block.elo{max-height:calc(100vh - 254px);padding-top:8px;padding-bottom:12px}.arena .block h2{display:none}}
