@@ -245,6 +245,7 @@
     gameChannel = sb.channel('game-' + lobbyId, { config: { broadcast: { self: false } } })
       .on('broadcast', { event: 'move' }, ({ payload }) => { if(handlers.onMove) handlers.onMove(payload); })
       .on('broadcast', { event: 'state' }, ({ payload }) => { if(handlers.onState) handlers.onState(payload); })
+      .on('broadcast', { event: 'bell' }, () => { if(handlers.onBell) handlers.onBell(); })
       .on('broadcast', { event: 'ready' }, () => { if(handlers.onReady) handlers.onReady(); });
     await new Promise(resolve=>{ gameChannel.subscribe(status=>{ if(status==='SUBSCRIBED') resolve(); }); });
     return gameChannel;
@@ -266,6 +267,11 @@
     if(gameChannel) gameChannel.send({ type:'broadcast', event:'state', payload });
   }
 
+  // Juste pour s'amuser : la sonnette sur la table, sans effet sur la partie.
+  function sendBell(){
+    if(gameChannel) gameChannel.send({ type:'broadcast', event:'bell', payload:{} });
+  }
+
   async function leaveGameChannel(){
     if(gameChannel){
       const sb = await getClient();
@@ -277,6 +283,6 @@
   window.DaniszOnline = {
     joinRandomQueue, leaveQueue, createInviteLobby, joinInviteLobby, watchLobby, stopWatching, getOpponentInfo, reportMatchResult,
     joinPresence, leavePresence, getQueueCount,
-    joinGameChannel, announceReady, sendMove, sendState, leaveGameChannel
+    joinGameChannel, announceReady, sendMove, sendState, sendBell, leaveGameChannel
   };
 })();

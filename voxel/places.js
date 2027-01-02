@@ -296,7 +296,7 @@ function bench({P,HX}){
     const peck=away===0&&q>.45&&q<.9&&n%3!==0?Math.abs(Math.sin((q-.45)*Math.PI*4.4)):0;beak.position.set(-20-peck*6-Math.abs(walkB)*5,28-peck*20,0);beak.rotation.z=peck*.9;blob.position.set(x+7,T+.2,z-5);blob.visible=!P&&away<.06;
     const gust=1+2.2*gesture(t,27,19,1,2);for(let i=0;i<8;i++){const p=t*.085+rnd(i,40),q=p%1,r=Math.floor(p),x=(rnd(i,r+41)*2-1)*(E+90);put(x+Math.sin(t*1.4+i)*26*gust,260-q*(284+(Math.abs(x)<E?0:400)),-330+rnd(i,r+47)*190+q*40,15,2,10,LEAF[(i+r)%4],t*1.1*gust+i,Math.sin(t*1.7+i)*.7)}
     const n2=t%26,lit=n2>12&&n2<16.5;idle.face.material.color.set(lit?'#25355f':'#0d0f18').multiplyScalar(lamp01);glow.material.opacity=lit?lamp01*.8:0;
-    if(lit){const a=idle.rotation.y,at2=(x,z,w,d,c)=>put(idle.position.x+x*Math.cos(a)+z*Math.sin(a),T+8,idle.position.z-x*Math.sin(a)+z*Math.cos(a),w,1,d,c,a);at2(0,-18,36,14,'#eef1ff');at2(-10,-18,10,8,'#4cae6a')}
+    if(lit){const a=idle.rotation.y,at2=(x,z,w,d,c,y=8)=>put(idle.position.x+x*Math.cos(a)+z*Math.sin(a),T+y,idle.position.z-x*Math.sin(a)+z*Math.cos(a),w,1,d,c,a);at2(0,-18,36,14,'#eef1ff');at2(-10,-18,10,8,'#4cae6a',9.4)}
     let sx=ax+7,sy=T+86,sz=az-4,thick=.55;
     if(L){
       // left: scrolls with the thumb, and reaches for the crisps
