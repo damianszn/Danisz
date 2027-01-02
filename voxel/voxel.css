@@ -172,8 +172,6 @@ table.ranks td:first-child{width:34px;text-align:center}table.ranks :is(td,th):l
 #hud::before{content:"";position:absolute;inset:0 0 auto;height:170px;background:radial-gradient(ellipse 600px 165px at 190px 0,#14162af2 35%,#14162a99 65%,transparent)}#hud.over::before{display:none}
 #status,#log{text-shadow:0 2px 0 #14162a,0 0 6px #14162a}
 .shop-banner-preview.place{background:none!important;padding:0!important;clip-path:var(--notch)!important;box-shadow:none!important;border:0!important;width:100%;line-height:0}.shop-banner-preview.place img{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;image-rendering:auto;box-shadow:none!important}
-.tryplace{position:fixed;z-index:3;bottom:34px;left:6px;font:13px/1 var(--blocks);padding:10px 6px 12px;min-width:58px;border:0;cursor:pointer;background:var(--tan);color:var(--night);clip-path:var(--notch)}.tryplace.bar{left:auto;right:6px}.tryplace[aria-pressed=true]{background:#f0c65c;outline:0;box-shadow:inset 0 0 0 3px #fff}
-@media(max-width:600px),(max-height:480px){.tryplace{bottom:auto;top:23%;min-width:0;padding:12px 9px;writing-mode:vertical-rl}}
 @media(max-aspect-ratio:17/20){#nClock{font-size:16px;padding:0}}
 #nAi[data-ware]{--wh:38px;font-size:18px;max-width:300px}@media(max-width:600px){#nAi[data-ware]{--wh:32px;font-size:16px;max-width:230px}}
 #nClock{font-size:26px}@media(max-aspect-ratio:17/20){#nClock{font-size:20px}}
