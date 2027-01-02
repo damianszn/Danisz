@@ -737,3 +737,113 @@ $$;
 
 revoke all on function public.ranked_turns_leaderboard() from public;
 grant execute on function public.ranked_turns_leaderboard() to anon, authenticated;
+
+
+/* =========================================================
+   PHASE 9 : anti ragequit.
+   Chaque partie a un identifiant (match_id) cree par l'hote. Les deux
+   joueurs peuvent en rapporter la fin : la premiere reponse compte, la
+   seconde recoit le meme resultat, rien n'est compte deux fois.
+   forfeit = un joueur est parti avant la fin : l'autre gagne. Ces
+   victoires comptent pour l'Elo et les dans, mais pas pour le classement
+   par tours, sinon un adversaire qui fuit au 3e tour donnerait un record.
+   Celui qui part ne recoit pas de dans.
+   A coller dans Supabase > SQL Editor ; peut etre relance sans risque.
+   ========================================================= */
+alter table public.online_matches add column if not exists match_id uuid;
+alter table public.online_matches add column if not exists forfeit boolean not null default false;
+create unique index if not exists online_matches_match_id_key on public.online_matches (match_id);
+
+create or replace function public.finish_online_match(p_lobby_id uuid, p_match_id uuid, p_i_won boolean, p_tours integer, p_forfeit boolean)
+returns table(i_won boolean, elo_delta integer)
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_lobby public.lobbies%rowtype;
+  v_done public.online_matches%rowtype;
+  v_opponent uuid;
+  v_winner uuid;
+  v_loser uuid;
+  v_winner_elo integer;
+  v_loser_elo integer;
+  v_delta integer := 0;
+begin
+  if v_uid is null then
+    raise exception 'not authenticated';
+  end if;
+  if p_match_id is null or p_i_won is null then
+    raise exception 'missing_match';
+  end if;
+
+  -- le verrou fait attendre le second joueur si les deux appellent en meme temps
+  select * into v_lobby from public.lobbies where id = p_lobby_id for update;
+  if not found then
+    raise exception 'lobby_not_found';
+  end if;
+  if v_uid is distinct from v_lobby.joueur1 and v_uid is distinct from v_lobby.joueur2 then
+    raise exception 'not_a_participant';
+  end if;
+  v_opponent := case when v_uid = v_lobby.joueur1 then v_lobby.joueur2 else v_lobby.joueur1 end;
+  if v_opponent is null then
+    raise exception 'no_opponent';
+  end if;
+
+  select * into v_done from public.online_matches m where m.match_id = p_match_id;
+  if found then
+    if v_done.lobby_id <> p_lobby_id then
+      raise exception 'wrong_lobby';
+    end if;
+    return query select v_done.winner = v_uid, v_done.winner_elo_after - v_done.winner_elo_before;
+    return;
+  end if;
+
+  v_winner := case when p_i_won then v_uid else v_opponent end;
+  v_loser := case when p_i_won then v_opponent else v_uid end;
+  -- toujours dans le meme ordre, pour que deux fins de partie ne se bloquent pas
+  perform 1 from public.profiles where id in (v_winner, v_loser) order by id for update;
+  select elo into v_winner_elo from public.profiles where id = v_winner;
+  select elo into v_loser_elo from public.profiles where id = v_loser;
+
+  if v_lobby.ranked then
+    v_delta := greatest(1, round(24 * (1 - 1.0 / (1.0 + power(10.0, (v_loser_elo - v_winner_elo) / 400.0))))::integer);
+  end if;
+  update public.profiles set elo = elo + v_delta, currency = currency + case when v_lobby.ranked then 5 else 3 end where id = v_winner;
+  update public.profiles set elo = elo - v_delta, currency = currency + case when coalesce(p_forfeit, false) then 0 else 1 end where id = v_loser;
+
+  insert into public.online_matches
+    (lobby_id, winner, loser, winner_elo_before, loser_elo_before, winner_elo_after, loser_elo_after, tours, ranked, match_id, forfeit)
+  values
+    (p_lobby_id, v_winner, v_loser, v_winner_elo, v_loser_elo, v_winner_elo + v_delta, v_loser_elo - v_delta, greatest(0, coalesce(p_tours, 0)), v_lobby.ranked, p_match_id, coalesce(p_forfeit, false));
+
+  return query select p_i_won, v_delta;
+end;
+$$;
+
+revoke all on function public.finish_online_match(uuid, uuid, boolean, integer, boolean) from public;
+grant execute on function public.finish_online_match(uuid, uuid, boolean, integer, boolean) to authenticated;
+
+-- Le classement par tours, sans les parties abandonnees.
+create or replace function public.ranked_turns_leaderboard()
+returns table(pseudo text, best integer, worst integer)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select p.pseudo, min(m.tours)::integer, max(m.tours)::integer
+  from public.online_matches m
+  join public.profiles p on p.id = m.winner
+  where m.ranked and not m.forfeit
+    and m.created_at >= timestamptz '2027-01-02T02:05:00Z' -- remise a zero, voir SEASON_START dans js/account.js
+  group by p.id, p.pseudo
+  order by 2 asc, 1 asc
+  limit 100;
+$$;
+
+revoke all on function public.ranked_turns_leaderboard() from public;
+grant execute on function public.ranked_turns_leaderboard() to anon, authenticated;
+
+notify pgrst, 'reload schema';
