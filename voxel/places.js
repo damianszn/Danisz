@@ -275,7 +275,8 @@ function bench({P,HX}){
   const bird=new THREE.Group(),trunk=solid([[0,8,0,42,24,24,'#565b68'],[-8.4,10,0,26,20,25,'#4a5a5c'],[28,16,0,24,7,14,'#3a3d48'],[4,20,-13,28,11,2,'#6d7280'],[4,20,13,28,11,2,'#6d7280'],[10,20,-14.2,5,11,.8,'#2b2d36'],[10,20,14.2,5,11,.8,'#2b2d36'],[-4,0,-5,3,8,3,'#8a4a42'],[-4,0,5,3,8,3,'#8a4a42'],[-7,0,-5,9,1.5,5,'#8a4a42'],[-7,0,5,9,1.5,5,'#8a4a42']]),beak=new THREE.Group(),wings=new THREE.Group();
   beak.add(solid([[2,-8,0,12,14,14,'#3f5a55'],[0,4,0,17,15,15,'#4b505c'],[-12,8,0,9,4,4,'#22202a'],[-3,11,-8,4,4,1,'#c8642c'],[-3,11,8,4,4,1,'#c8642c']]));beak.position.set(-20,28,0);
   const wl=solid([[0,0,-19,26,3,38,'#6d7280']]),wr=solid([[0,0,19,26,3,38,'#6d7280']]);wl.position.set(2,30,-10);wr.position.set(2,30,10);wings.add(wl,wr);bird.add(trunk,beak,wings);bird.scale.setScalar(P?.95:1.15);g.add(bird);
-  const home=P?[14,-306]:[-M+2,-222],blob=solid(disc(0,0,0,24,.5,dark),false);g.add(blob,solid(s));
+  const far0=[-M+2,-222],near0=[-M-22,238], // on a phone held sideways the messages cover the far corner, so the pigeon stays at the near one
+    blob=solid(disc(0,0,0,24,.5,dark),false);g.add(blob,solid(s));
   return{g,speaker:bt&&new THREE.Box3(new THREE.Vector3(bt[0]-56,T,bt[1]-22),new THREE.Vector3(bt[0]+56,T+48,bt[1]+22)),back:'#2c3520',foe:{sleeve:'#2f4a3c',hair:'#33231b',skin:'#c08a67',cuff:'#263c31'},life(t,put,haze,lamp01,hit){
     sun.forEach((m,i)=>{m.material.opacity=lamp01*(.7+.3*Math.sin(t*.5+i*1.7));m.position.x=(rnd(i,20)*2-1)*E+Math.sin(t*.35+i)*22});
     for(const b of back)b.step(t,false);
@@ -288,7 +289,7 @@ function bench({P,HX}){
       if(up>.9)dog.head.rotation.y=Math.sin((c1-1)*5)*.3;else if(hold&&!paws)dog.head.rotation.y=dir*smooth(Math.min(c1,stay-c1)/.6)*1.1}
     pass(run,t*1+20,61,9,6,E+560,-745);if(run.visible)run.step(t*1.9,true);
     casts.forEach((b,i)=>{cast[i].visible=b.visible;cast[i].material.opacity=.7*lamp01;cast[i].position.set(b.position.x+12,FL+1.5+i*.3,b.position.z-10)});
-    const c=t%38,away=smooth((c-29)/1.6)*(1-smooth((c-35)/1.8)),n=Math.floor(c/1.7),q=(c/1.7)%1,at=i=>[home[0]+(rnd(i,31)-.5)*56,home[1]+(rnd(i,32)-.5)*(P?16:44)],A=at(n),B=at(n+1),e=smooth(q/.3),walkB=away>0?0:Math.sin(Math.PI*clamp(q/.3)*3);
+    const c=t%38,away=smooth((c-29)/1.6)*(1-smooth((c-35)/1.8)),n=Math.floor(c/1.7),q=(c/1.7)%1,home=innerHeight<480?near0:far0,at=i=>[home[0]+(rnd(i,31)-.5)*56,home[1]+(rnd(i,32)-.5)*(P?16:44)],A=at(n),B=at(n+1),e=smooth(q/.3),walkB=away>0?0:Math.sin(Math.PI*clamp(q/.3)*3);
     const x=A[0]+(B[0]-A[0])*e,z=A[1]+(B[1]-A[1])*e;bird.position.set(x-away*(P?-330:330),T+away*260,z-away*260);bird.visible=!P&&away<.98; // on a phone there is no room for it beside the other player's cards
     bird.rotation.y=away>0?(P?Math.PI*.85:-.67)+(c>34?Math.PI:0):Math.atan2(B[1]-A[1],-(B[0]-A[0]));
     const fly=away>0&&away<1;wings.visible=fly;if(fly){const a=Math.sin(t*30)*.9;wl.rotation.x=a;wr.rotation.x=-a}
