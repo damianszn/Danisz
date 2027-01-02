@@ -195,3 +195,6 @@ table.ranks td:last-child{white-space:nowrap}table.ranks .me td:nth-child(2){col
 @media(max-width:600px){.pair{grid-template-columns:1fr;gap:10px}.pair .vx.main{order:-1}.setup.arena .side{order:-1}.rank ul{display:none}}
 @media(max-height:680px){.setup .rank{padding:14px 20px 24px}.rank h2{margin-bottom:6px}.rank li{padding:1px 10px}.rank .live{padding-top:6px!important}}
 @media(max-height:480px){.rank ul{display:none}.pair{grid-template-columns:1fr;gap:8px}.pair .vx.main{order:-1}.slot,#online-join-panel.docked{height:42px}}
+/* a long ranking scrolls inside its panel and never runs over the panel's edge; in a low window the rows move closer so that ten fit */
+@media(min-aspect-ratio:1/1) and (min-height:481px){.setup>.block{display:flex;flex-direction:column;overflow:hidden}.setup>.block .scroll{min-height:0;overflow:auto}.setup>.block>:not(.scroll){flex:none}}
+@media(min-height:481px) and (max-height:680px){.setup>.block{padding:14px 20px 26px}.setup>.block h2{margin-bottom:4px}.setup table.ranks :is(td,th){padding-top:1px;padding-bottom:1px;line-height:1.15}.setup table.ranks .low small{display:inline;margin-right:8px}}

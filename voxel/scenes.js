@@ -51,7 +51,7 @@ S.confirm={
     if(!this.rows)return`<p>${esc(t('leaderboardLoading'))}</p>`;if(!this.rows.length)return`<p>${esc(t('leaderboardEmpty'))}</p>`;
     const low=this.low&&this.low.tours>this.rows[0].tours?this.low:null; // the longest win of all, just for fun
     const groups=[];for(const r of this.rows){const l=groups[groups.length-1];if(l&&l.rank===r.rank)l.names.push(r.pseudo);else groups.push({rank:r.rank,tours:r.tours,names:[r.pseudo]})}
-    return`<table class="ranks"><tr><th></th><th>${esc(t('leaderboardColPseudo'))}</th><th>${esc(t('leaderboardColTurns'))}</th></tr>${groups.map(g=>`<tr><td>${['🥇','🥈','🥉'][g.rank-1]||esc(g.rank)}</td><td>${esc(g.names.join(` ${t('leaderboardTieJoiner')} `))}</td><td>${esc(g.tours)}</td></tr>`).join('')}${low?`<tr class="low"><td>🐌</td><td><small>${esc(t('leaderboardLow'))}</small>${esc(low.pseudo)}</td><td>${esc(low.tours)}</td></tr>`:''}</table>`
+    return`<div class="scroll"><table class="ranks"><tr><th></th><th>${esc(t('leaderboardColPseudo'))}</th><th>${esc(t('leaderboardColTurns'))}</th></tr>${groups.map(g=>`<tr><td>${['🥇','🥈','🥉'][g.rank-1]||esc(g.rank)}</td><td>${esc(g.names.join(` ${t('leaderboardTieJoiner')} `))}</td><td>${esc(g.tours)}</td></tr>`).join('')}${low?`<tr class="low"><td>🐌</td><td><small>${esc(t('leaderboardLow'))}</small>${esc(low.pseudo)}</td><td>${esc(low.tours)}</td></tr>`:''}</table></div>`
       +(acc()&&acc().hasAccount()?'':`<p style="margin-top:12px;text-align:center;color:#aebbe6">${esc(t('leaderboardGuestMsg'))}</p>`);
   },
   render(){put(back(()=>game.scene.start('difficulty'))+`<h1 data-vt="ice">${esc(t(LABEL[difficulty]))}</h1><div class="setup"><section class="block"><h2>🏆 ${esc(t('confirmLeaderboardTitle'))}</h2>${this.board()}</section>
@@ -98,7 +98,7 @@ S['online-lobby']={
   board(){
     if(!this.ranked)return'';const me=prof(),rows=this.rows;
     return`<section class="block"><h2>🏆 ${esc(t('confirmLeaderboardTitle'))}</h2>${!rows?`<p>${esc(t('leaderboardLoading'))}</p>`:!rows.length?`<p>${esc(t('leaderboardEmpty'))}</p>`
-      :`<table class="ranks"><tr><th></th><th>${esc(t('leaderboardColPseudo'))}</th><th>Elo</th></tr>${rows.map(r=>{const e=eloTier(r.elo);return`<tr${me&&me.pseudo===r.pseudo?' class="me"':''}><td>${['🥇','🥈','🥉'][r.rank-1]||esc(r.rank)}</td><td>${esc(r.pseudo)}</td><td style="color:${e.color}">${e.emoji} ${esc(r.elo)}</td></tr>`}).join('')}</table>`}</section>`},
+      :`<div class="scroll"><table class="ranks"><tr><th></th><th>${esc(t('leaderboardColPseudo'))}</th><th>Elo</th></tr>${rows.map(r=>{const e=eloTier(r.elo);return`<tr${me&&me.pseudo===r.pseudo?' class="me"':''}><td>${['🥇','🥈','🥉'][r.rank-1]||esc(r.rank)}</td><td>${esc(r.pseudo)}</td><td style="color:${e.color}">${e.emoji} ${esc(r.elo)}</td></tr>`}).join('')}</table></div>`}</section>`},
   render(){
     const top=back(()=>{this.stop();game.scene.start('menu')})+`<h1 data-vt="ice">${esc(t(this.ranked?'menuRanked':'onlineLobbyTitle'))}</h1>`;
     if(!(acc()&&acc().hasAccount()))return put(top+`<div class="block"><p>${esc(t('onlineNeedsAccountMsg'))}</p></div>`+this.board());
