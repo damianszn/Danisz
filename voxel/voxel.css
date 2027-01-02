@@ -46,6 +46,8 @@ canvas:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid 
 .setup{display:grid;gap:14px;width:min(980px,100%);grid-template-columns:1fr;flex:0 1 auto}
 .setup .side{display:grid;gap:14px;align-content:start}
 @media(min-aspect-ratio:1/1){.setup{grid-template-columns:1fr 1fr}}
+/* both columns end on the same line; a long ranking scrolls inside its panel, so the button always stays in view */
+@media(min-aspect-ratio:1/1) and (min-height:481px){.setup{max-height:calc(100vh - 170px);grid-template-rows:minmax(0,1fr)}.setup .side{min-height:0;align-content:stretch;grid-template-rows:minmax(0,1fr) auto}}
 .setup .vx{min-height:82px}
 table.ranks{width:100%;border-collapse:collapse;font-size:22px}
 table.ranks th{font-weight:400;font-size:17px;color:#aebbe6;text-align:left}
