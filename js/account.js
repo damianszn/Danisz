@@ -244,6 +244,36 @@
     return { ok: true };
   }
 
+  // Meme principe que purchaseBanner/equipBanner ci-dessus, pour les lieux
+  // autour de la table (voir BACKGROUND_CATALOG dans index.html +
+  // purchase_background/equip_background dans schema.sql -- prix toujours verifie cote serveur).
+  async function purchaseBackground(backgroundId){
+    if(!state.session) return { error: 'notLoggedIn' };
+    await init();
+    const { data, error } = await supabase.rpc('purchase_background', { p_background_id: backgroundId });
+    if(error){
+      const key = error.message === 'already_owned' ? 'alreadyOwned'
+        : error.message === 'not_enough_currency' ? 'notEnoughCurrency'
+        : 'unknown';
+      return { error: key };
+    }
+    const row = data[0];
+    state.profile.currency = row.new_currency;
+    state.profile.owned_backgrounds = row.owned_backgrounds;
+    notify();
+    return { ok: true, currency: row.new_currency, ownedBackgrounds: row.owned_backgrounds };
+  }
+
+  async function equipBackground(backgroundId){
+    if(!state.session) return { error: 'notLoggedIn' };
+    await init();
+    const { error } = await supabase.rpc('equip_background', { p_background_id: backgroundId });
+    if(error) return { error: 'unknown' };
+    state.profile.equipped_background = backgroundId;
+    notify();
+    return { ok: true };
+  }
+
   // Meilleurs scores (nombre de tours minimum, parties gagnees uniquement)
   // du joueur CONNECTE, un par difficulte -- affiche dans son panneau
   // "Your top scores". Une seule requete (toutes ses victoires), reduite
@@ -384,6 +414,6 @@
   // mais etat memoire separe).
   async function getClient(){ await init(); return supabase; }
 
-  window.DaniszAccount = { signUp, signIn, signOut, deleteAccount, setPseudo, reportAiMatch, refreshProfile, purchaseBanner, equipBanner, purchaseCardDeck, equipCardDeck, fetchMyTopScores, fetchModeLeaderboard, fetchMyOnlineHistory, fetchMyMedals, hasAccount, getState, onChange, getClient };
+  window.DaniszAccount = { signUp, signIn, signOut, deleteAccount, setPseudo, reportAiMatch, refreshProfile, purchaseBanner, equipBanner, purchaseCardDeck, equipCardDeck, purchaseBackground, equipBackground, fetchMyTopScores, fetchModeLeaderboard, fetchMyOnlineHistory, fetchMyMedals, hasAccount, getState, onChange, getClient };
   init().catch(e=>console.error('[DaniszAccount] init failed', e));
 })();

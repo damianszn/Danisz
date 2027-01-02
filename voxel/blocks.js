@@ -62,7 +62,7 @@ function draw(R,now,VW,VH,still,calm){
   for(const[id,u]of seen)if(!live.has(id)){drop(u);S.remove(u.g);seen.delete(id)}
   if(i){R.clearDepth();R.render(S,C)}
 }
-return{draw,stir,get more(){return more},fresh(){for(const u of seen.values()){drop(u);S.remove(u.g)}seen.clear();stir()}};
+return{draw,stir,runs,plain,get more(){return more},fresh(){for(const u of seen.values()){drop(u);S.remove(u.g)}seen.clear();stir()}};
 })();
 
 /* ---------- Small pictures in pixels ---------- */
