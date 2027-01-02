@@ -73,7 +73,7 @@ function sitter(side,E,z,{coat,skin,hair,hat,legs='#23212b',wide=150,astride,sho
 }
 // Someone who stands or walks: from above you see shoulders, and legs further down.
 function stander(floor,{coat,legs,shoes='#17141c',hair='#2a2026',skin='#c98d68',hat}){
-  const g=new THREE.Group(),L=[-1,1].map(d=>{const m=solid([[0,-150,0,44,150,46,legs],[-8,-166,0,62,18,44,shoes]]);m.position.set(0,166,d*27);g.add(m);return m}),up=new THREE.Group(),cd='#'+new THREE.Color(coat).multiplyScalar(.8).getHexString();
+  const g=new THREE.Group();g.name='stander';const L=[-1,1].map(d=>{const m=solid([[0,-150,0,44,150,46,legs],[-8,-166,0,62,18,44,shoes]]);m.position.set(0,166,d*27);g.add(m);return m}),up=new THREE.Group(),cd='#'+new THREE.Color(coat).multiplyScalar(.8).getHexString();
   up.add(solid([[0,150,0,84,176,118,coat],[0,326,0,66,10,96,coat],[0,160,-70,42,150,26,cd],[0,160,70,42,150,26,cd],[-4,146,-70,26,18,22,skin],[-4,146,70,26,18,22,skin],[0,336,0,56,54,56,skin],[6,352,0,60,46,62,hair],[0,390,0,58,8,58,hair],...(hat?[[0,394,0,104,6,104,hat],[0,400,0,60,24,60,hat]]:[])]));g.add(up);g.position.y=floor;
   g.step=(t,on)=>{L.forEach((m,i)=>{m.rotation.z=on?Math.sin(t*6+i*Math.PI)*.5:0});up.position.y=on?Math.abs(Math.sin(t*6))*5:Math.sin(t*1.3+g.position.x)*1.5};return g;
 }
@@ -115,7 +115,7 @@ function tavern({P,HX}){
   const lamp=[spot(cx,cz,P?170:250,'#7a3f14'),spot(cx,cz,90,'#8a5a20')],hearth=spot(-HX*.6,-330,560,'#5a2408',300);g.add(...lamp,hearth);
   const tank=new THREE.Group();tank.add(solid([...stack(0,0,0,33,[[12,'#5c3d27'],[7,'#8c919c',3],[35,'#5c3d27'],[7,'#8c919c',3],[13,'#5c3d27']]),...disc(0,74,0,28,4,'#e9dcb8'),[-12,78,-6,13,4,11,'#f6ecd0'],[9,78,8,15,4,13,'#f6ecd0']]));g.add(tank);
   let L=null,R=null,coin=null;const back=[stander(-430,{coat:'#33281f',legs:'#211b1a',hat:'#1f1917'}),stander(-430,{coat:'#3c1f22',legs:'#1d1a20',hair:'#5a3a22'})],walk=stander(-430,{coat:'#26302d',legs:'#1c1b1f',hat:'#1a201e'});
-  back[0].position.set(-E-40,-430,-560);back[1].position.set(E*.55,-430,-610);for(const b of back)b.rotation.y=Math.PI/2;g.add(...back,walk);
+  back[0].position.set(-E-40,-430,-765);back[1].position.set(E*.55,-430,-770);for(const b of back)b.rotation.y=Math.PI/2;g.add(...back,walk);
   if(P)tank.position.set(162,T,-312);else{
     L=sitter(-1,E,34,{coat:'#27352f',skin:'#b97f5c',hair:'#2a1d18',hat:'#1c2622',bracer:'#4a3122',shirt:'#6b5a44',wide:210});
     R=sitter(1,E,24,{coat:'#3b2026',skin:'#8a5a3e',hair:'#16120f',glove:'#2a2126',cuff:'#8c919c',wide:220,ring:1});g.add(L.g,R.g);
@@ -131,7 +131,7 @@ function tavern({P,HX}){
     const f=.82+.1*Math.sin(t*9)+.08*Math.sin(t*23.7)*Math.sin(t*3.1);lamp[0].material.opacity=lamp01*f;lamp[1].material.opacity=lamp01*(f*.9);hearth.material.opacity=lamp01*(.75+.14*Math.sin(t*2.3)+.11*Math.sin(t*5.9));
     for(const[x,z,h,s]of[[cx-12,cz+6,62,1],[cx+20,cz-8,38,.8]]){const w=Math.sin(t*6+x)*2,e=1+.25*Math.sin(t*13+z);put(x,T+h+7,z,11*s,10*s,11*s,'#f08a2c');put(x+w*.5,T+h+15*s,z,8*s,9*s*e,8*s,'#ffc64a');put(x+w,T+h+23*s*e,z,4*s,7*s*e,4*s,'#fff2b8')}
     for(let i=0;i<7;i++){const p=t*.11+rnd(i),q=p%1,x=-E*.75+rnd(i,Math.floor(p))*E*.9;put(x+Math.sin(t*1.3+i)*16,T+10+q*150,-330+rnd(i,4)*150,4*(1-q),4*(1-q),4*(1-q),i%2?'#ff9a3c':'#ffcf6b')}
-    for(const b of back)b.step(t,false);pass(walk,t,41,14,9,E+520,-560);
+    for(const b of back)b.step(t,false);pass(walk,t,41,14,9,E+520,-622);
     if(!L)return;
     // left: lifts the tankard, tips it towards his mouth, sets it down with a thud, and drums while waiting
     const d=gesture(t,23,9,1,2.3,.8),tip=gesture(t,23,9.7,.7,1.1,.6),c9=t%23-13.1,thud=c9>0&&c9<.35?Math.sin(c9/.35*Math.PI)*5:0;
@@ -155,14 +155,14 @@ function bar({P,HX}){
     ...[0,1].flatMap(k=>[[0,-60+k*170,-1510,2400,14,70,'#3a2b44'],[0,-46+k*170,-1536,2400,6,8,k?'#3fb6c9':'#e0468f'],...many(44,i=>rnd(i,k+92)>.16?[[(i-21.5)*54,-46+k*170,-1504,24,60+rnd(i,k+93)*44,24,pick(['#3f8f72','#c58a2c','#8a3550','#9fb4c9','#5b6ee1'],i,k+94)]]:[])]),
     ...many(9,i=>[...disc((i-4)*270,-290,-1180,52,16,'#8a2742',{u:13}),[(i-4)*270,-430,-1180,18,140,18,'#8b93a8']]),
     ...[-1,1].flatMap(d=>many(3,i=>[[d*(1720+i*130),-430,-1100+i*420,300,150,340,'#571c34'],[d*(1850+i*130),-430,-1100+i*420,70,300,334,'#6b2341']])),
-    ...[[-1050,-760],[1080,-740]].flatMap(([x,z])=>[...disc(x,-260,z,130,14,'#2f2538',{u:26}),[x,-430,z,26,170,26,'#8b93a8'],[x,-246,z,22,30,22,'#ffb36b']])]);
+    ...[[-1050,-960],[1080,-940]].flatMap(([x,z])=>[...disc(x,-260,z,130,14,'#2f2538',{u:26}),[x,-430,z,26,170,26,'#8b93a8'],[x,-246,z,22,30,22,'#ffb36b']])]);
   const dark='#150f18',s=[[0,T-20,far,E*2,20,4,'#8b93a8']];
   const pink=spot(-HX*.9,-250,P?260:430,'#7a1450',P?190:280),blue=spot(HX*1.05,-190,P?250:420,'#0c4a74',P?190:300),low=spot(HX*1.1,230,330,'#3a1660');g.add(pink,blue,low);
   const ax=P?-160:-M-6,az=P?-312:10;s.push(...shadow(ax,az,48,dark),...disc(ax,T,az,46,5,'#39424f'),...disc(ax,T+5,az,46,13,'#566273',{inner:34}),...disc(ax,T+5,az,33,2,'#4a4650'),[ax-10,T+7,az+8,16,3,10,'#8d8890'],[ax+12,T+7,az-10,12,3,12,'#6f6a75'],
     [ax+2,T+7,az+14,22,7,7,'#efe9dc'],[ax+16,T+7,az+14,8,7,7,'#d08a4a'],[ax-14,T+7,az-8,7,7,18,'#efe9dc'],[ax-14,T+7,az-20,7,7,8,'#d08a4a']);if(P)s.push([ax+36,T+18,az-6,48,7,7,'#f4efe4'],[ax+8,T+18,az-6,8,6,6,'#7d7780']);
   const glass=new THREE.Group();glass.add(solid([...disc(0,0,0,31,7,'#93a7b5'),...disc(0,7,0,29,24,'#b8691c'),...disc(0,31,0,32,24,'#a9bcc8',{inner:26}),[-4,27,2,26,13,26,'#dfeaf0'],[-4,40,2,20,1,20,'#f6fbff']]));g.add(glass);
   const back=[stander(-430,{coat:'#191a24',legs:'#14141c',hair:'#171217'}),stander(-430,{coat:'#4a1630',legs:'#17141c',hair:'#1f1618',skin:'#8a5a3e'})],walk=stander(-430,{coat:'#e4e0e6',legs:'#15141a',hair:'#1b1719'}),tray=solid([...disc(-70,300,0,58,5,'#9aa3b5',{u:8}),[-84,305,-14,20,46,20,'#7a2338'],[-56,305,16,20,34,20,'#c58a2c']]);walk.add(tray);
-  back[0].position.set(-E*.62,-430,-600);back[1].position.set(E+30,-430,-540);for(const b of back)b.rotation.y=Math.PI/2;g.add(...back,walk);
+  back[0].position.set(-E*.62,-430,-770);back[1].position.set(E+30,-430,-765);for(const b of back)b.rotation.y=Math.PI/2;g.add(...back,walk);
   let L=null,R=null,cig=null,chips=[],screen=null,screenLight=null;
   if(P)glass.position.set(162,T,-312);else{
     L=sitter(-1,E,22,{coat:'#1c1e2b',skin:'#c08a67',hair:'#3a3236',cuff:'#ebe8ee',watch:true,shirt:'#ebe8ee',wide:220});
@@ -179,7 +179,7 @@ function bar({P,HX}){
   return{g,back:'#0c0a13',foe:{sleeve:'#20222c',shirt:'#d9d6de',open:true,hair:'#2a2224',skin:'#b98160',cuff:'#d9d6de'},life(t,put,haze,lamp01,hit){
     const q=t%17,cut=q>15.4&&q<16.3&&Math.floor(t*14)%3===0?.25:1;pink.material.opacity=lamp01*cut*(.85+.12*Math.sin(t*.8));blue.material.opacity=lamp01*(.85+.13*Math.sin(t*.6+2));low.material.opacity=lamp01*.8;
     const hot=.5+.5*Math.sin(t*1.1);let sx=ax+12,sy=T+22,sz=az-6,thick=1;
-    for(const b of back)b.step(t,false);pass(walk,t,37,11,9,E+520,-570);
+    for(const b of back)b.step(t,false);pass(walk,t,37,11,9,E+520,-622);
     if(L){
       // left: takes a drag, and taps the ash off
       const d=gesture(t,21,7,1.2,1.5),tap=gesture(t,21,15,.5,1.2);L.lift(L.a,d);const r=L.a;r.rotation.y+=tap*.3;r.position.y+=16*(1-d)+tap*16+(tap>.9?Math.abs(Math.sin(t*9))*4:0);r.position.z+=tap*56;r.position.x-=tap*6;{const v=cig(tap,d);sx=v.x;sy=v.y;sz=v.z}thick=d>.5?.3:1;
@@ -205,7 +205,7 @@ const ABC={D:'110101101101110',N:'111101101101101',Z:'111001010100111',1:'110011
 const word=(txt,x,y,z,u,c)=>[...txt].flatMap((l,n)=>[...ABC[l]].flatMap((b,i)=>b==='1'?[[x+(n*4+i%3)*u,y,z+Math.floor(i/3)*u,u,.5,u,c]]:[]));
 // A Dogue de Bordeaux: wide chest, heavy head, short muzzle, wrinkles. It looks to -x.
 function mastiff(floor){
-  const g=new THREE.Group(),F='#9c5229',D='#7d3f20',M='#4f281a',W='#d9b48e',legs=[[-62,-28],[-62,28],[66,-25],[66,25]].map(([x,z])=>{const m=solid([[0,-74,0,30,74,26,F],[-6,-84,0,40,12,30,D]]);m.position.set(x,84,z);g.add(m);return m});
+  const g=new THREE.Group();g.name='dog';const F='#9c5229',D='#7d3f20',M='#4f281a',W='#d9b48e',legs=[[-62,-28],[-62,28],[66,-25],[66,25]].map(([x,z])=>{const m=solid([[0,-74,0,30,74,26,F],[-6,-84,0,40,12,30,D]]);m.position.set(x,84,z);g.add(m);return m});
   g.add(solid([[0,72,0,170,62,78,F],[-52,64,0,76,80,92,F],[-92,70,0,10,50,40,W],[0,134,0,150,5,50,D],[72,76,0,36,56,70,F],[-72,138,0,46,18,66,F],[-84,112,0,16,34,88,'#22202a'],[-84,112,45,10,10,3,'#c9ccd6']]));
   const head=new THREE.Group();head.add(solid([[0,-20,0,74,64,84,F],[-46,-22,0,36,42,62,M],[-62,-8,0,8,16,26,'#17100f'],[-50,-34,-24,30,18,16,M],[-50,-34,24,30,18,16,M],[-8,44,0,50,5,56,D],[-25.5,42,-12,22,5,5,M],[-25.5,42,12,22,5,5,M],[-34.6,38,0,6,7,44,D],[6,10,-47,30,36,10,M],[6,10,47,30,36,10,M],[-38,20,-27,3,8,10,'#17100f'],[-38,20,27,3,8,10,'#17100f'],[-39.5,23,-25,2,4,4,'#d9a23c'],[-39.5,23,25,2,4,4,'#d9a23c']]));head.position.set(-118,136,0);
   const tail=solid([[34,-6,0,70,13,13,F],[72,-8,0,22,10,10,D]]);tail.position.set(84,122,0);g.add(head,tail);g.position.y=floor;
@@ -260,7 +260,7 @@ function bench({P,HX}){
   const phone=(w,d)=>{const q=new THREE.Group(),face=new THREE.Mesh(box,new THREE.MeshBasicMaterial({color:'#0d0f18'}));face.scale.set(w-7,1,d-9);face.position.y=6.6;q.add(solid([[0,0,0,w,6.4,d,'#2b2f3a'],[w/2-8,6.4,-d/2+3,5,.6,2,'#11131a']]),face);q.face=face;g.add(q);return q};
   const idle=phone(50,98),glow=spot(0,0,110,'#2a4a8a');g.add(glow);idle.position.set(P?70:M+42,T,P?-312:76);idle.rotation.y=Math.PI/2;glow.position.set(idle.position.x,T+1.2,idle.position.z);
   const back=[stander(FL,{coat:'#26324a',legs:'#1d1c22',hair:'#1b1615',skin:'#8a5a3e'}),stander(FL,{coat:'#4a3a2b',legs:'#22242d',hair:'#4a3326',hat:'#2b2622'})],run=stander(FL,{coat:'#8a2f2a',legs:'#1d1e24',hair:'#3a241a'}),dog=mastiff(FL);
-  [[-E-150,-560],[E+120,-600]].forEach(([x,z],i)=>{back[i].position.set(x,FL,z);back[i].rotation.y=Math.PI/2});g.add(...back,run,dog);
+  [[-E-150,-725],[E+120,-735]].forEach(([x,z],i)=>{back[i].position.set(x,FL,z);back[i].rotation.y=Math.PI/2});g.add(...back,run,dog);
   // a soft pool of shade under everyone who stands or walks on the grass; anything with a hard edge looks like a broken shadow
   const casts=[...back,run,dog],cast=casts.map(b=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(b===dog?330:300,b===dog?170:210),new THREE.MeshBasicMaterial({color:'#12160c',alphaMap:spotMap,transparent:true,opacity:.7,depthWrite:false}));m.rotation.x=-Math.PI/2;g.add(m);return m});
   let L=null,R=null,cig=null,mine=null,crisp=null,bt=null;
@@ -282,12 +282,12 @@ function bench({P,HX}){
     for(const b of back)b.step(t,false);
     // the dog strolls by on its own, well behind the other player. It stops beside them to look, or every other time puts its paws on the table
     const far=E+620,stop=P?0:462,c0=t%40-5,tour=Math.floor(t/40),dir=tour%2?-1:1,paws=!P&&tour%2===0,stay=P?0:paws?3.1:4,go1=(far+dir*stop)/95,c1=c0-go1,hold=c1>0&&c1<stay,way=c=>c<go1?dir*(-far+c*95):c<go1+stay?stop:stop+dir*(c-go1-stay)*95;
-    const lane=x=>P?-560:-430-135*(1-smooth((Math.abs(x)-335)/130));dog.visible=c0>0&&c0<go1+stay+(far-dir*stop)/95;
+    const lane=x=>P?-572:-430-166*(1-smooth((Math.abs(x)-335)/130));dog.visible=c0>0&&c0<go1+stay+(far-dir*stop)/95;
     if(dog.visible){const x=way(c0),z=lane(x);let y=Math.atan2(lane(x+dir)-z,-dir);if(y<-Math.PI/2)y+=Math.PI*2;dog.rear(0,x,0);dog.step(t,!hold);dog.head.rotation.y=0;
       const turn=paws&&hold?smooth(c1/.55)*(1-smooth((c1-2.55)/.55)):0,up=paws&&hold?smooth((c1-.5)/.45)*(1-smooth((c1-2.1)/.45)):0;dog.rotation.y=y+(Math.PI/2-y)*turn;
       if(up>0)dog.rear(up,x,-560+232*up*up);else dog.position.set(x,FL,z+(-478-z)*turn);
       if(up>.9)dog.head.rotation.y=Math.sin((c1-1)*5)*.3;else if(hold&&!paws)dog.head.rotation.y=dir*smooth(Math.min(c1,stay-c1)/.6)*1.1}
-    pass(run,t*1+20,61,9,6,E+560,-745);if(run.visible)run.step(t*1.9,true);
+    pass(run,t*1+20,61,9,6,E+560,-875);if(run.visible)run.step(t*1.9,true);
     casts.forEach((b,i)=>{cast[i].visible=b.visible;cast[i].material.opacity=.7*lamp01;cast[i].position.set(b.position.x+12,FL+1.5+i*.3,b.position.z-10)});
     const c=t%38,away=smooth((c-29)/1.6)*(1-smooth((c-35)/1.8)),n=Math.floor(c/1.7),q=(c/1.7)%1,home=innerHeight<480?near0:far0,at=i=>[home[0]+(rnd(i,31)-.5)*56,home[1]+(rnd(i,32)-.5)*(P?16:44)],A=at(n),B=at(n+1),e=smooth(q/.3),walkB=away>0?0:Math.sin(Math.PI*clamp(q/.3)*3);
     const x=A[0]+(B[0]-A[0])*e,z=A[1]+(B[1]-A[1])*e;bird.position.set(x-away*(P?-330:330),T+away*260,z-away*260);bird.visible=!P&&away<.98; // on a phone there is no room for it beside the other player's cards
@@ -322,6 +322,7 @@ function bench({P,HX}){
 
 const all={bench,tavern,bar};
 const HX0=size=>size.HX+150; // the light's shadows reach no further
+// Behind the other player everyone keeps to a lane: first the player, then whoever walks by (or the dog), then those who stand, and the runner at the back.
 // One place at a time. `tick` draws its life about 15 times a second and says whether anything changed.
 function make(S){
   const sparks=new THREE.InstancedMesh(box,new THREE.MeshBasicMaterial(),64),fogs=[];sparks.setColorAt(0,k.set('#fff'));sparks.frustumCulled=false;
@@ -330,7 +331,7 @@ function make(S){
   return{names:Object.keys(all),get name(){return name},get speaker(){return place&&place.speaker||null},
     set(n,size){const key=n+size.P;if(key===shape)return false;shape=key;name=n;sparks.count=0;if(place){S.remove(place.g);place.g.traverse(m=>{if(m.geometry&&m.geometry!==box)m.geometry.dispose();if(m.material){if(m.material.map&&m.material.map!==spotMap)m.material.map.dispose();m.material.dispose()}})}seated=[];place=all[n](size);S.add(place.g);last=-1e9;
       // the other player: two hands that hold the cards, as far apart as the cards need
-      foe=[1,-1].map(d=>{const g=new THREE.Group(),a=arm({len:230,skin:'#b98160',...place.foe});a.fingers.forEach(f=>f.rotation.z=.5);a.rotation.set(0,size.P?1.42:1.12,0);g.add(a);g.name='foe';g.scale.set(d*.86,.86,.86);place.g.add(g);return g});wide=!size.P;body=torso(place.foe);body.scale.setScalar(size.P?.84:1);place.g.add(body);yon=place.g.getObjectByName('yonder')||null;
+      foe=[1,-1].map(d=>{const g=new THREE.Group(),a=arm({len:230,skin:'#b98160',...place.foe});a.fingers.forEach(f=>f.rotation.z=.5);a.rotation.set(0,size.P?1.42:1.12,0);g.add(a);g.name='foe';g.scale.set(d*.86,.86,.86);place.g.add(g);return g});wide=!size.P;body=torso(place.foe);body.name='torso';body.scale.setScalar(size.P?.84:1);place.g.add(body);yon=place.g.getObjectByName('yonder')||null;
       // looking up shadows is the dearest part of a pixel, so only what lies on the table does it
       place.g.traverse(m=>{if(!m.isMesh||!m.receiveShadow)return;const b=new THREE.Box3().setFromObject(m);if(b.min.y<T-60&&b.max.y<T-40||b.min.x>HX0(size)||b.max.x<-HX0(size)||b.max.z<-300)m.receiveShadow=false});return place.back},
     cheer(n){cheer=last;loud=Math.min(1,.45+n*.14)},
