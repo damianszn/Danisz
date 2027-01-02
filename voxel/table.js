@@ -75,7 +75,7 @@ function setTable(portrait){
 }
 
 /* ---------- The cards: pixels become voxels, with the ink standing above the paper ---------- */
-const PAPER=.9,INK=2.4,tones=new Map(),tone=c=>{if(!tones.has(c))tones.set(c,new THREE.Color(c));return tones.get(c)};
+const PAPER=.9,INK=2.4,SLAB=.7,tones=new Map(),tone=c=>{if(!tones.has(c))tones.set(c,new THREE.Color(c));return tones.get(c)};
 // Unpacks a drawing made by tools/build.py. Ink stands higher than the paper.
 function pixels([paper,pal,runs]){
   const c=new Int32Array(8800).fill(-1),ink=new Uint8Array(8800);let i=0;
@@ -129,12 +129,12 @@ const slab=[0xcbdbfc,0xb4c6ee].map(c=>new THREE.MeshLambertMaterial({color:c}));
 const cards=new Map();
 function makeCard(c,i){
   const g=new THREE.Group(),front=new THREE.Mesh(faces[c.rank+c.suit],lit),back=new THREE.Mesh(faces.back,lit),body=new THREE.Mesh(box,slab[i%2]);
-  back.rotation.y=Math.PI;body.scale.set(76,106,1.6);body.castShadow=true;front.receiveShadow=back.receiveShadow=body.receiveShadow=true;
+  back.rotation.y=Math.PI;body.scale.set(76,106,SLAB);body.castShadow=true;front.receiveShadow=back.receiveShadow=body.receiveShadow=true;
   g.add(front,back,body);S.add(g);
   const u={id:c.id,g,front,back,body,tint:slab[i%2],s:1,to:null,mv:null,full:true};body.userData.u=u;cards.set(c.id,u);return u;
 }
 // A buried card is drawn as a plain slab; only cards you can see get their voxels. The thin slab stays behind them and closes the hairline gaps between voxels.
-function detail(u,full){u.full=full;u.front.visible=u.back.visible=full;u.body.scale.set(full?76:80,full?106:109,full?1.6:2.1)}
+function detail(u,full){u.full=full;u.front.visible=u.back.visible=full;u.body.scale.set(full?76:80,full?106:109,full?SLAB:2.1)}
 
 // The side of a card that faces away is not drawn: that is half of the work for the cards.
 const nz=new V3(),eye=new V3();
@@ -151,6 +151,8 @@ function copied(pile){
   let i=pile.length-1;while(i>=0&&pile[i].rank==='3')i--;return pile[i]&&pile[i].rank===t.effectiveRank?pile[i]:null;
 }
 const mode=()=>role?'normal':learn?'easy':difficulty; // a match between two people has no difficulty
+// How far apart the other player holds their cards. On an upright phone the hands stay close, so there is room for things beside them.
+const foeGap=n=>n>1?Math.min(40,(P?108:HX*1.25)/(n-1)):0;
 function poses(v){
   const m=new Map(),put=(c,p)=>m.set(c.id,p);
   v.deck.forEach((c,i)=>put(c,lie(DX+(rnd(i,3)-.5)*2.4,i*PITCH,Z.mid+(rnd(i,7)-.5)*2.4,0,false,i>v.deck.length-2)));
@@ -170,11 +172,11 @@ function poses(v){
   const mine=mode()==='easy'?sortHandDisplay(v.player.hand):v.player.hand;hand=mine;
   const per=P?11:20,N=mine.length,rows=Math.max(1,Math.ceil(N/per)),max=2*HX-(P?124:150),up=new V3(0,Math.cos(tilt),-Math.sin(tilt)),out=new V3(0,Math.sin(tilt),Math.cos(tilt));
   mine.forEach((c,i)=>{const r=Math.floor(i/per),len=Math.min(per,N-r*per),q=i-r*per,sp=Math.min(P?84:88,len>1?max/(len-1):0);
-    // cards overlap towards the right, and a second row stands behind the first
-    const lift=rest+(isSel(c)?20:0)+(cur===i&&keys?8:0),back=(rows-1-r),e=out.clone().multiplyScalar(q*2.5-back*56).addScaledVector(up,lift+back*40);
+    // cards overlap towards the right, and a further row stands just behind the one before it, high enough to stay clear of the table
+    const lift=rest+(isSel(c)?20:0)+(cur===i&&keys?8:0),back=(rows-1-r),e=out.clone().multiplyScalar(q*2.5-back*31+(rows-1)*6).addScaledVector(up,lift+back*42);
     put(c,{p:new V3((q-(len-1)/2)*sp+e.x,46+e.y,262+e.z),q:turn(-tilt,0,false),s:1,full:true})});
-  const an=v.ai.hand.length,as=Math.min(40,an>1?(HX*1.25)/(an-1):0);
-  v.ai.hand.forEach((c,i)=>put(c,{p:new V3((i-(an-1)/2)*as,38,-232+i*2.5*.7),q:turn(-.6,(an>1?(i/(an-1)-.5):0)*-.22,true),s:.72,full:true}));
+  const an=v.ai.hand.length,as=foeGap(an),az=Math.max(1.75,Math.min(3.6,36/an));
+  v.ai.hand.forEach((c,i)=>put(c,{p:new V3((i-(an-1)/2)*as,38,-232+i*az),q:turn(-.6,(an>1?(i/(an-1)-.5):0)*-.22,true),s:.72,full:true}));
   return m;
 }
 
@@ -483,10 +485,10 @@ function ui(){
   const tip=selected.length&&I18N[lang]['tutorialBubble'+selected[0].rank],lines=now<noteUntil?[[note]]:tip?[[selected[0].rank+': '+t('tutorialBubble'+selected[0].rank)]]
     :gameState.log.slice(-2).map(l=>[t(l.key,l.params),/^logBonus(8|Replay)/.test(l.key)]);
   $('log').replaceChildren(...lines.map(([x,hot])=>{const e=document.createElement('span');e.textContent=x;if(hot)e.className='hot';return e}));
-  hud.classList.toggle('learn',!!learn);if(learn&&now>=noteUntil)$('log').textContent=learn>0&&myTurn()?t('learnSteps')[learn-1]||'':'';
+  hud.classList.toggle('learn',!!learn);hud.classList.toggle('net',!!(role&&net&&net.name));if(learn&&now>=noteUntil)$('log').textContent=learn>0&&myTurn()?t('learnSteps')[learn-1]||'':'';
   set('turns',!empty,learn?`${Math.abs(learn)}/${LESSON.length}`:gameState.turnCount);
   const war=gameState.war&&!gameState.winner;$('flag').className=war?'war':'';
-  set('flag',!gameState.winner&&(war||gameState.forceMax!==null),war?t('battle',{n:gameState.war.round||1,turn:t(gameState.turn==='player'?'turnYou':'turnAI')}):t('forceConstraint'));
+  set('flag',!gameState.winner&&(war||gameState.forceMax!==null),war?t('battle',{n:gameState.war.round||1,turn:VH<=480?'':t(gameState.turn==='player'?'turnYou':'turnAI')}).replace(/[\s:]+$/,''):t('forceConstraint'));
   const mine=myTurn(),stuck=!choosing&&pile>0&&((zone.zone==='hand'||zone.zone==='faceUp')&&!zone.cards.some(c=>canPlayGroup(gameState,c.rank)));
   const wasPlay=document.activeElement===$('play')||document.activeElement===$('take');
   set('play',mine&&!gameState.winner&&!choosing&&zone.zone!=='faceDown',t('btnPlay'));$('play').disabled=!mine||!selected.length;
@@ -540,6 +542,8 @@ function sample(id){
   return samples.get(id);
 }
 // Shows one resolved move. `landed` holds cards that already flew to the pile before the other side confirmed them.
+// The other player's fist on the table, after taking more than ten cards. Only their arms are ever seen, so nothing moves when you take a pile.
+function pound(){try{sfxTone(74,.28,'sine',0,.3);sfxTone(140,.09,'triangle',0,.16)}catch(e){}if(!still)shake(7,300)}
 async function animate(who,res,before,id,landed){
   clock=null;
   selected=[];groupId=null;choosing=false;$('play').disabled=$('take').disabled=true;sounded=false;
@@ -547,9 +551,10 @@ async function animate(who,res,before,id,landed){
     if(res.fromZone==='faceDown'&&res.card){ // turn the blind card over and leave time to read it
       const z=who==='player'?Z.me:Z.ai;go(cards.get(res.card.id),lie((res.card.slot-1)*SX,40,z,0,true),{force:true});
       await wait(1100);if(id!==run)return}
-    warNow=0;sfxShuffle(res.takenCount);await show(snap(),{arc:60});
+    warNow=0;sfxShuffle(res.takenCount);if(who==='ai')places.gesture('take',now);await show(snap(),{arc:60});if(id!==run)return;
+    if(who==='ai'&&res.takenCount>10){places.gesture('fist',now,pound);await wait(still?0:430)}
   }else{
-    const cs=res.cards||[res.card],ids=cs.map(c=>c.id);lay(before,cs);
+    const cs=res.cards||[res.card],ids=cs.map(c=>c.id);lay(before,cs);if(who==='ai')places.gesture('play',now);
     const was=before.war,war=gameState.war&&!gameState.winner?gameState.war.round||1:0,hit=()=>{if(!res.replay&&!res.ended)strike(who,cs,war);if(!res.replay)warNow=war};
     if(landed)hit();else await show(before,{drop:ids,gap:0,hit});if(id!==run)return;
     if(res.replay){await wait(still?250:120);sfxShuffle(cs.length);await slice(before.pile.length*PITCH,was);warNow=0;if(id!==run)return;await show(snap(),{arc:90,gap:28})}
@@ -679,24 +684,34 @@ function under(e){aim(e);const list=[...gameState.player.hand,...gameState.playe
   const h=ray.intersectObjects(list)[0];if(!h)return null;const id=h.object.userData.u.id;return[...gameState.player.hand,...gameState.player.faceUp,...gameState.player.faceDown,...gameState.pile].find(c=>c.id===id)}
 /* ---------- A bell on the table, to ring when the other one takes their time ---------- */
 // Yours is always there. Online the other player has one too, and each hears the other's.
-const bells=[1,-1].map(d=>{
-  const g=new THREE.Group(),knob=new THREE.Group(),w=[],round=(r,y,h,c)=>{const u=3,n=Math.round(r/u);for(let j=-n;j<n;j++){const a=Math.round(Math.sqrt(Math.max(0,r*r-((j+.5)*u)**2))/u)*u;if(a>0)w.push({x:0,y:y+h/2,z:(j+.5)*u,w:a*2,h,d:u,c})}};
-  round(27,0,5,'#2b211d');round(24,5,2,'#70413a');[[20,4,'#8f6a2a'],[19,4,'#b98530'],[17,4,'#cf9838'],[14,3,'#e0ac48'],[9,3,'#eec062']].reduce((y,[r,h,c])=>(round(r,y,h,c),y+h),7);
-  knob.add(build([{x:0,y:28,z:0,w:5,h:6,d:5,c:'#5d4a26'},{x:0,y:33,z:0,w:13,h:4,d:13,c:'#2b211d'},{x:0,y:35.5,z:0,w:9,h:2,d:9,c:'#fff3d8'}],true));
-  g.add(build(w,true),knob);g.visible=false;S.add(g);return{g,knob,d,at:-1e9,box:new THREE.Box3()}});
+// Each place has its own: a bicycle bell on the bench, a bronze hand bell in the tavern, a brass counter bell in the bar.
+const bells=(()=>{
+  const round=(w,r,y,h,c)=>{const u=3,n=Math.round(r/u);for(let j=-n;j<n;j++){const a=Math.round(Math.sqrt(Math.max(0,r*r-((j+.5)*u)**2))/u)*u;if(a>0)w.push({x:0,y:y+h/2,z:(j+.5)*u,w:a*2,h,d:u,c})}},
+    tower=(w,y,list)=>list.reduce((y,[r,h,c])=>(round(w,r,y,h,c),y+h),y);
+  const KINDS={
+    bar(){const w=[];tower(w,0,[[27,5,'#2b211d'],[24,2,'#70413a'],[20,4,'#8f6a2a'],[19,4,'#b98530'],[17,4,'#cf9838'],[14,3,'#e0ac48'],[9,3,'#eec062']]);return[w,[{x:0,y:28,z:0,w:5,h:6,d:5,c:'#5d4a26'},{x:0,y:33,z:0,w:13,h:4,d:13,c:'#2b211d'},{x:0,y:35.5,z:0,w:9,h:2,d:9,c:'#fff3d8'}]]},
+    bench(){const w=[{x:0,y:3,z:0,w:18,h:6,d:46,c:'#23262f'},{x:0,y:6.6,z:18,w:8,h:2,d:8,c:'#9aa0ab'},{x:0,y:6.6,z:-18,w:8,h:2,d:8,c:'#9aa0ab'}];tower(w,6,[[10,3,'#23262f'],[24,3,'#5d6472'],[24,4,'#7f8796'],[22,4,'#969fae'],[18,3,'#b2bac7'],[12,3,'#d3dae4'],[4,2,'#7d8594']]);
+      return[w,[{x:-17,y:10,z:20,w:20,h:5,d:8,c:'#3b404d'},{x:-29,y:10.5,z:22,w:10,h:8,d:13,c:'#c0392f'}]]},
+    tavern(){const w=[];tower(w,3,[[25,3,'#6b4a1e'],[24,4,'#8d6428'],[20,5,'#a87a34'],[18,7,'#b98a40'],[16,6,'#c4974c'],[11,3,'#a87a34'],[6,3,'#6b4a1e'],[6,5,'#3a241b'],[7,10,'#4f3324'],[6,7,'#3a241b'],[8,4,'#4f3324']]);return[w,[{x:0,y:2,z:0,w:9,h:4,d:9,c:'#3a2c1c'}]]}};
+  return[1,-1].map(d=>{const g=new THREE.Group(),kinds={};for(const n in KINDS){const[w,k]=KINDS[n](),q=new THREE.Group(),knob=new THREE.Group();knob.add(build(k,true));q.add(build(w,true),knob);q.visible=false;g.add(q);kinds[n]={q,knob}}
+    g.visible=false;S.add(g);return{g,kinds,kind:null,d,at:-1e9,box:new THREE.Box3()}});
+})();
+const BELL={bar:{f:2093,len:.5,parts:[[2.76,.16,.35],[5.4,.05,.2]],tall:36},bench:{f:2637,len:.3,parts:[[1.5,.22,.5],[2.9,.08,.25]],twice:95,tall:30},tavern:{f:1046,len:1.1,parts:[[2.4,.5,.45],[3.9,.2,.25],[.5,.9,.3]],tall:57}};
 let rungAt=-1e9;
 function ding(b){
-  b.at=now;const mine=b.d>0,f=mine?2093:1760,v=mine?.075:.06;try{sfxTone(f,.5,'sine',0,v);sfxTone(f*2.76,.16,'sine',0,v*.35);sfxTone(f*5.4,.05,'sine',0,v*.2)}catch(e){}
+  b.at=now;const B=BELL[placeShown()],f=B.f*(b.d>0?1:.84),v=b.d>0?.075:.06,hit=(k=1)=>{try{sfxTone(f*k,B.len,'sine',0,v);for(const[m,l,q]of B.parts)sfxTone(f*k*m,l,'sine',0,v*q)}catch(e){}};
+  hit();if(B.twice)wait(B.twice).then(()=>hit(1.06));
 }
 // However fast someone clicks, only a few rings a second travel to the other player.
 function ringMine(){ding(bells[0]);if(role&&net&&now-rungAt>180){rungAt=now;DaniszOnline.sendBell()}}
 function ringTheirs(){if(playing&&now-bells[1].at>120)ding(bells[1])}
 function runBells(){
-  for(const b of bells){const on=playing&&(b.d>0||!!role),x=HX-(P?25:46),z=b.d>0?(P?146:150):(P?-146:-152),s=P?.72:1;
+  for(const b of bells){const on=playing&&(b.d>0||!!role),x=HX-(P?25:46),z=b.d>0?(P?118:150):(P?-146:-152),s=P?.72:1,kind=placeShown(),swing=kind==='tavern';
+    if(b.kind!==kind){b.kind=kind;for(const n in b.kinds)b.kinds[n].q.visible=n===kind;dirty=shade=true;b.x=null}
     if(b.g.visible!==on){b.g.visible=on;dirty=shade=true}if(!on)continue;
     const q=(now-b.at)/420,move=q<1;if(!move&&!b.moving&&b.x===x)continue;
-    const a=move?1-q:0;b.moving=move;b.x=x;b.g.position.set(x,1+(still?0:a*a*Math.abs(Math.sin(q*9))*(b.d>0?5:12)),z);b.g.rotation.z=still?0:Math.sin(q*26)*.13*a*a;b.g.scale.setScalar(s);b.knob.position.y=move&&q<.25?-3.5:0;
-    b.box.min.set(x-27*s,0,z-27*s);b.box.max.set(x+27*s,36*s,z+27*s);dirty=shade=true}
+    const a=move?1-q:0;b.moving=move;b.x=x;b.g.position.set(x,1+(still?0:a*a*Math.abs(Math.sin(q*9))*(swing?14:b.d>0?5:12)),z);b.g.rotation.z=still?0:Math.sin(q*26)*(swing?.3:.13)*a*a;const knob=b.kinds[kind].knob;b.g.scale.setScalar(s);if(kind==='bar')knob.position.y=move&&q<.25?-3.5:0;else if(kind==='bench')knob.rotation.y=move&&q<.5?-.5*Math.sin(q*2*Math.PI):0;else knob.position.x=move?Math.sin(q*26+1)*6*a:0;
+    b.box.min.set(x-27*s,0,z-27*s);b.box.max.set(x+27*s,BELL[kind].tall*s,z+27*s);dirty=shade=true}
 }
 const onBell=e=>{if(!playing)return false;aim(e);return ray.ray.intersectsBox(bells[0].box)};
 let drag=null;const plane=new THREE.Plane(),spot=new V3();
@@ -741,24 +756,24 @@ let gloomNow=0,gloomTo=0;function gloom(v){if(v!==gloomTo){gloomTo=v;dirty=true}
 // An address that ends in #bench, #tavern or #bar shows that place, whatever you own, to look at it.
 const places=Places.make(S);let placeName='bench',looking=null;
 const fromHash=()=>{const h=location.hash.slice(1);looking=Places.names.includes(h)?h:null;setPlace(placeName)};
+const placeShown=()=>looking||placeName;
 function setPlace(n){placeName=Places.names.includes(n)?n:'bench';Music.place=looking||placeName;if(board){const back=places.set(looking||placeName,{P,HX,HZ});if(back)R.setClearColor(back);dirty=shade=true}}
 addEventListener('hashchange',fromHash);
-// Only on the test page, never on the live site: two buttons to try the places without buying them.
-if(/(^|\.)githack\.com$|^d\.test$/.test(location.hostname))for(const[n,key]of[['tavern','bgNameTavern'],['bar','bgNameBar']]){
-  const b=document.createElement('button');b.type='button';b.className='tryplace '+n;b.textContent=t(key).split(' ')[0];b.setAttribute('aria-pressed','false');document.body.append(b);
-  b.onclick=()=>{looking=looking===n?null:n;setPlace(placeName);document.querySelectorAll('.tryplace').forEach(e=>e.setAttribute('aria-pressed',String(e.classList.contains(looking||'-'))))};
-}
 function look(){
   const e=smooth(near),sway=still?.3:Math.sin(now/5200)*.38,a=sway*(1-e),p=fit.ph*e+.66*(1-e),d=fit.d*(e+(P?.82:.72)*(1-e));
   const lamp=(1-gloomNow)*(1-hush);A.intensity=(.3+.34*e)*lamp;L.intensity=(.2+.28*e)*lamp; // the table is dimmer behind the menus
   const z=fit.tz*e;C.position.set(Math.sin(a)*Math.cos(p)*d,Math.sin(p)*d,z+Math.cos(a)*Math.cos(p)*d);C.lookAt(0,0,z);
   const left=1-(now-shakeAt)/shakeFor;if(left>0&&!still){const a=shakeBy*left*left;C.position.x+=Math.sin(now*.11)*a;C.position.y+=Math.sin(now*.083+1)*a*.7;C.position.z+=Math.sin(now*.097+2)*a*.6}
+  // the view starts as far from the camera as it can: some phones measure depth coarsely, and the layers of a card would flicker
+  const n=Math.max(50,C.position.length()*.42);if(Math.abs(n-C.near)>2){C.near=n;C.updateProjectionMatrix()}
   C.updateMatrixWorld(true);
 }
+// Height kept free above the table on an upright phone: a lesson needs more, and so does the other player's name plate.
+let roomy=92;
 function size(){
   const b=$('game-container').getBoundingClientRect(),w=VW=Math.round(b.width)||innerWidth,h=VH=Math.round(b.height)||innerHeight,portrait=w/h<.85;if(!board||portrait!==P)setTable(portrait);setPlace(placeName);
   R.setSize(w,h,false);C.aspect=w/h;
-  const low=h<=480,ph=P?1.12:.98,top=low?14:P?132:64,bot=low?8:84,side=low?150:10;tilt=ph*.93;
+  const low=h<=480,ph=P?1.12:.98,sa=n=>parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sa'+n))||0,top=(low?14:P?roomy:64)+sa('t'),bot=(low?8:84)+sa('b'),side=low?150:10;tilt=ph*.93;
   const pts=[];for(const x of[-1,1])pts.push([x*HX,8,-HZ],[x*HX,-20,HZ],[x*HX*.8,90,-240],[x*(HX-22),0,300],[x*(HX-22),60,300]);
   let d=1200;tx=0;tz=0;const v=new V3();C.updateProjectionMatrix();
   for(let i=0;i<40;i++){
@@ -768,6 +783,7 @@ function size(){
     tz+=((ay0+ay1)/2-(y0+y1)/2)*d*Math.tan(Math.PI/12)*.8;
     d*=1+(Math.max(x1/ax,(y1-y0)/(ay1-ay0))-1)*.7;
   }
+  places.room(100/Math.max(1e-6,v.set(100,20,-292).project(C).x));
   fit={d,ph,tz};if(playing){if(cards.size&&!gathering)show(snap());ui()}else if(cards.size&&!showing&&!gathering)decorate();look();placeLogo();dirty=shade=true;
 }
 
@@ -819,7 +835,7 @@ async function enter(match,teach,saved){
   const id=++run,me=window.DaniszAccount?DaniszAccount.getState().profile:null,mine=me?me.equipped_card_deck:null;
   role=match?match.role:null;net=match?{lobbyId:match.lobbyId,ranked:!!match.ranked,name:match.opponentPseudo||null,elo:match.opponentElo,banner:match.opponentBanner||null,started:false,match,quiet:0,heard:false,back:!!match.back,mid:match.back||null,tours:match.tours||0}:null;
   sending=0;optimistic=null;queue=[];nextMove=null;selected=[];busy=true;seen=null;hand=[];cur=0;keys=false;
-  learn=teach?1:0;gameState=role==='guest'?createEmptyOnlineState():learn?rigged():saved||createGame();
+  learn=teach?1:0;{const r=learn?132:role?116:92;if(r!==roomy){roomy=r;if(P)size()}}gameState=role==='guest'?createEmptyOnlineState():learn?rigged():saved||createGame();
   clock=null;placed=false;playing=true;showing=false;if(!learn)Resume.hold();if(role!=='guest')save();hud.hidden=false;nearTo=1;if(still)near=1;el.tabIndex=0;ui();
   // both players see the same deck, chosen as in the game
   await loadDeck(match?(role==='host'?pickShared(match.lobbyId,'deck',mine,match.opponentCardDeck):pickShared(match.lobbyId,'deck',match.opponentCardDeck,mine)):mine);
@@ -888,7 +904,7 @@ function tick(n){
   const raw=n-before,dt=Math.min(100,raw),mine=even(raw);before=now=n;if(drew){drew=false;pace(raw)}for(let i=timers.length-1;i>=0;i--)if(timers[i].at<=now)timers.splice(i,1)[0].r();
   for(const u of cards.values())if(u.mv){move(u);dirty=shade=true}
   for(let i=fx.length-1;i>=0;i--){dirty=true;if(!fx[i]())fx.splice(i,1)}
-  burn();shine();turnLight();runClock();runBells();if(places.tick(n,still,(1-gloomNow)*(1-hush),playing&&seen&&(seen.winner||seen.ai.hand.length||seen.ai.faceUp.length||seen.ai.faceDown.length)?seen.ai.hand.length<1?60:Math.min(40,seen.ai.hand.length>1?HX*1.25/(seen.ai.hand.length-1):0)*(seen.ai.hand.length-1)/2+29:null,tired?45:30,near<1))dirty=shade=true; // smoother hands where the device keeps up
+  burn();shine();turnLight();runClock();runBells();if(places.tick(n,still,(1-gloomNow)*(1-hush),playing&&seen&&(seen.winner||seen.ai.hand.length||seen.ai.faceUp.length||seen.ai.faceDown.length)?seen.ai.hand.length<1?60:foeGap(seen.ai.hand.length)*(seen.ai.hand.length-1)/2+29:null,tired?45:30,near<1))dirty=shade=true; // smoother hands where the device keeps up
 
   if(gloomNow!==gloomTo){gloomNow=still||Math.abs(gloomTo-gloomNow)<.02?gloomTo:gloomNow+(gloomTo-gloomNow)*Math.min(1,dt/120);look();dirty=true}
   if(Blocks.more)dirty=true;
