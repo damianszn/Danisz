@@ -835,11 +835,20 @@ async function enter(match,teach,saved){
   return deal(id);
 }
 const left=(g,p)=>{if(net===g&&p&&p.mid===gameState.mid)claim()};
-// The button that leaves the match. In ranked it is a loss at once, and the other player hears it.
+// The button in the settings gives the match up: a loss at once in every mode, and the other player hears it.
+const canGiveUp=()=>!!(playing&&!learn&&gameState&&!gameState.winner&&(!role||net&&gameState.mid));
+// What it costs, in this very match. The Elo follows the server's own sum (finish_online_match).
+function quitText(){
+  if(!canGiveUp())return t('confirmQuitGame');const A=window.DaniszAccount,acc=A&&A.hasAccount()&&A.getState().profile;
+  if(!role)return t(acc?'giveUpAi':'giveUpGuest');if(!net.ranked)return t('giveUpOnline');
+  return t('giveUpRanked',{n:Math.max(1,Math.round(24*(1-1/(1+Math.pow(10,((acc?acc.elo:1000)-(net.elo??1000))/400)))))});
+}
 function quit(){
-  if(!playing||learn||!role||!net||!net.ranked||gameState.winner||!gameState.mid)return;
+  if(!canGiveUp())return;
+  if(!role){const n=gameState.turnCount;gameState.left=gameState.resultSubmitted=true;Resume.clearAi();
+    if(window.DaniszAccount&&DaniszAccount.reportAiForfeit)DaniszAccount.reportAiForfeit(difficulty,n).catch(e=>console.warn('[Danisz] forfeit report failed',e));return}
   DaniszOnline.sendForfeit&&DaniszOnline.sendForfeit(gameState.mid);
-  const r={lobbyId:net.lobbyId,mid:gameState.mid,role,ranked:true,won:false,tours:gameState.turnCount,forfeit:true};Resume.saveOnline(r);Resume.finish(r);
+  const r={lobbyId:net.lobbyId,mid:gameState.mid,role,ranked:net.ranked,won:false,tours:gameState.turnCount,forfeit:true};Resume.saveOnline(r);Resume.finish(r);
 }
 // The browser asks before an online match is closed by accident.
 addEventListener('beforeunload',e=>{if(playing&&role&&net&&gameState.mid&&!gameState.winner){e.preventDefault();e.returnValue=''}});
@@ -905,7 +914,7 @@ async function demo(rank,war=0,who='player'){
   if(rank==='10'){await wait(120);sfxShuffle(3);await slice(3*PITCH,war);warNow=0;if(id!==run)return;v.discardOut=v.pile;v.pile=[];v.cutBatches=[{angle:80,count:3}];await show(v,{arc:90,gap:28})}
 }
 function setStill(v){still=v;document.body.classList.toggle('still',v);try{localStorage.setItem('danisz_voxel_still',v?'1':'0')}catch(e){}logoAt=now-9000;look();dirty=true}
-const api={enter,leave,quit,get quitText(){return learn||gameState&&gameState.winner?'confirmQuitGame':!role?'quitAi':net&&net.ranked?'quitRanked':'quitOnline'},get still(){return still},setStill,showToast,refresh(){if(playing){if(cards.size)show(snap());ui()}},resize:size,logo(){const had=logoBox;placeLogo();if(!had)logoAt=now},noLogo(){logoBox=null;dirty=true},
+const api={enter,leave,quit,get quitText(){return quitText()},get canGiveUp(){return canGiveUp()},get still(){return still},setStill,showToast,refresh(){if(playing){if(cards.size)show(snap());ui()}},resize:size,logo(){const had=logoBox;placeLogo();if(!had)logoAt=now},noLogo(){logoBox=null;dirty=true},
   get busy(){return busy},get war(){return warNow},get sharp(){return sharp},get playing(){return playing},get role(){return role},get hand(){return hand},get net(){return net},cards,pick,play,take,restart,resolve,setPlace,get time(){return now},get place(){return placeName},get clock(){return clock},demo,gloom,photo,sample};
 return api;
 })();

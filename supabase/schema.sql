@@ -449,3 +449,30 @@ revoke all on function public.purchase_background(text) from public;
 revoke all on function public.equip_background(text) from public;
 grant execute on function public.purchase_background(text) to authenticated;
 grant execute on function public.equip_background(text) to authenticated;
+
+/* =========================================================
+   Abandon d'une partie offline : compte comme une defaite, sans dan.
+   (record_ai_match donne 1 dan au perdant : sans cette version, lancer et
+   abandonner en boucle rapporterait des dans.)
+   A coller dans Supabase > SQL Editor ; peut etre relance sans risque.
+   ========================================================= */
+create or replace function public.record_ai_forfeit(p_mode text, p_turns integer)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'not authenticated';
+  end if;
+  insert into public.matches (joueur1, mode, joueur1_gagne, tours)
+  values (auth.uid(), p_mode, false, p_turns);
+  update public.profiles set parties_jouees = parties_jouees + 1 where id = auth.uid();
+end;
+$$;
+
+revoke all on function public.record_ai_forfeit(text, integer) from public;
+grant execute on function public.record_ai_forfeit(text, integer) to authenticated;
+
+notify pgrst, 'reload schema';
